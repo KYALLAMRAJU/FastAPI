@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title_block %}<title>Login — FastAPI Blog</title>{% endblock %}
+{% block childcode_block %}
+
+<style>
+/* ── Login page ── */
+body { background: #f0f2f5 !important; }
+
+.auth-card {
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+    border: 1px solid #e3e6ea;
+    padding: 2.5rem 2rem;
+    max-width: 430px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.auth-logo {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 0.5rem;
+    border: 3px solid #0d6efd;
+}
+
+.auth-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #1e2a3a;
+    margin-bottom: 4px;
+}
+
+.auth-subtitle {
+    font-size: 0.9rem;
+    color: #6c757d;
+    margin-bottom: 1.5rem;
+}
+
+.form-label { font-weight: 600; font-size: 0.9rem; color: #3d4a5c; }
+.form-control { border-radius: 8px; border: 1px solid #d8dde8; font-size: 0.95rem; padding: 0.55rem 0.85rem; }
+.form-control:focus { border-color: #0d6efd; box-shadow: 0 0 0 3px rgba(13,110,253,0.12); }
+
+.btn-login {
+    width: 100%;
+    border-radius: 8px;
+    padding: 0.6rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.divider { border: none; border-top: 1px solid #e3e6ea; margin: 1.2rem 0; }
+
+.error-box {
+    background: #fff3f3;
+    border: 1px solid #f5c6c6;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    color: #c0392b;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.success-box {
+    background: #f0fff4;
+    border: 1px solid #a3d9b1;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    color: #196f3d;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.input-group-text {
+    border-radius: 0 8px 8px 0;
+    border-left: none;
+    cursor: pointer;
+    background: #f8f9fc;
+}
+</style>
+
+<div class="d-flex align-items-center justify-content-center" style="min-height: calc(100vh - 120px);">
+    <div class="auth-card">
+
+        <!-- Header -->
+        <div class="text-center mb-3">
+            <img src="/static/images/SrinivasaRao.png" alt="Logo" class="auth-logo">
+            <div class="auth-title"><i class="fa-solid fa-right-to-bracket me-2 text-primary"></i>Sign In</div>
+            <div class="auth-subtitle">Welcome back! Please enter your credentials.</div>
+        </div>
+
+        <!-- Error / Success messages -->
+        {% if error %}
+        <div class="error-box">
+            <i class="fa-solid fa-circle-exclamation me-2"></i>{{ error }}
+        </div>
+        {% endif %}
+
+        {% if success %}
+        <div class="success-box">
+            <i class="fa-solid fa-circle-check me-2"></i>{{ success }}
+        </div>
+        {% endif %}
+
+        <!-- Login Form -->
+        <form method="POST" action="/login" autocomplete="off">
+
+            <!-- Username -->
+            <div class="mb-3">
+                <label for="username" class="form-label">Username</label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-radius:8px 0 0 8px; border-right:none; background:#f8f9fc;">
+                        <i class="fa-solid fa-user text-muted"></i>
+                    </span>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="username"
+                        name="username"
+                        placeholder="Enter your username"
+                        value="{{ form_data.username if form_data else '' }}"
+                        required
+                        style="border-radius:0 8px 8px 0; border-left:none;"
+                    >
+                </div>
+            </div>
+
+            <!-- Password -->
+            <div class="mb-4">
+                <label for="password" class="form-label">Password</label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-radius:8px 0 0 8px; border-right:none; background:#f8f9fc;">
+                        <i class="fa-solid fa-lock text-muted"></i>
+                    </span>
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="password"
+                        name="password"
+                        placeholder="Enter your password"
+                        required
+                        style="border-radius:0 8px 8px 0; border-left:none;"
+                    >
+                    <span class="input-group-text" id="togglePwd" onclick="togglePassword()" title="Show/hide password">
+                        <i class="fa-solid fa-eye" id="eyeIcon" style="color:#6c757d;"></i>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn btn-primary btn-login">
+                <i class="fa-solid fa-right-to-bracket me-2"></i>Login
+            </button>
+
+            <!-- Forgot password link -->
+            <div class="text-end mt-2" style="font-size:0.85rem;">
+                <a href="/forgotpassword" class="text-muted text-decoration-none">
+                    <i class="fa-solid fa-key me-1"></i>Forgot your password?
+                </a>
+            </div>
+
+        </form>
+
+        <hr class="divider">
+
+        <!-- Register link -->
+        <div class="text-center" style="font-size:0.9rem; color:#6c757d;">
+            Don't have an account?
+            <a href="/register" class="fw-semibold text-primary text-decoration-none">
+                <i class="fa-solid fa-user-plus me-1"></i>Register here
+            </a>
+        </div>
+
+    </div>
+</div>
+
+<script>
+function togglePassword() {
+    const pwd = document.getElementById('password');
+    const icon = document.getElementById('eyeIcon');
+    if (pwd.type === 'password') {
+        pwd.type = 'text';
+        icon.classList.replace('fa-eye', 'fa-eye-slash');
+    } else {
+        pwd.type = 'password';
+        icon.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+}
+</script>
+
+{% endblock %}
+

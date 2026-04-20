@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title_block %}<title>{{ post.name }} - Post Detail</title>{% endblock %}
+{% block childcode_block %}
+
+    <h2>Post Detail</h2>
+
+    <table class="table table-bordered table-hover table-striped">
+        <tr>
+            <th>ID</th>
+            <td>{{ post.id }}</td>
+        </tr>
+        <tr>
+            <th>Mobile Number</th>
+            <td>{{ post.mobilenumber }}</td>
+        </tr>
+        <tr>
+            <th>Username</th>
+            <td>{{ post.username }}</td>
+        </tr>
+        <tr>
+            <th>Name</th>
+            <td>{{ post.name }}</td>
+        </tr>
+        <tr>
+            <th>Astrology Message</th>
+            <td>{{ post.astrology_message }}</td>
+        </tr>
+    </table>
+
+    <a href="{{url_for('html_response')}}" class="btn btn-secondary mt-3">Back to All Posts</a>
+
+{% endblock %}

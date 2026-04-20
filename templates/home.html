@@ -1,0 +1,740 @@
+{% extends "base.html" %}
+{% block title_block %}<title>FastApi Dashboard</title>{% endblock %}
+{% block childcode_block %}
+<style>
+/* =========================================================
+   DASHBOARD — fully scoped, zero reliance on global .card
+   ========================================================= */
+body { background: #f0f2f5 !important; }
+
+/* ── Dashboard panel (NO .card class used here) ── */
+.dash-panel {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    border: 1px solid #e3e6ea;
+    width: 100%;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+.dash-panel-header {
+    background: #fff;
+    border-bottom: 2px solid #f0f2f5;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 12px 12px 0 0;
+}
+.dash-panel-body { padding: 18px 20px; }
+
+/* ── Stats mini-card ── */
+.stat-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    border: 1px solid #e3e6ea;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 100%;
+}
+.stat-icon {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 1.5rem;
+}
+.stat-label { font-size: 0.9rem; color: #6c757d; margin-bottom: 3px; }
+.stat-value  { font-size: 2rem; font-weight: 700; color: #1e2a3a; line-height: 1; }
+
+/* ── Page heading — override global h2 gradient ── */
+.dash-heading {
+    font-size: 2rem !important;
+    font-weight: 700 !important;
+    color: #1e2a3a !important;
+    background: none !important;
+    -webkit-text-fill-color: #1e2a3a !important;
+    margin-bottom: 4px !important;
+}
+
+/* ── Table ── */
+.dash-table {
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 1rem;
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0;
+}
+.dash-table thead th {
+    background: #1e2a3a;
+    color: #e9ecef;
+    font-weight: 600;
+    font-size: 0.88rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 15px 18px;
+    border: none;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.dash-table tbody tr {
+    border-bottom: 1px solid #eef0f3;
+    transition: background 0.1s ease;
+}
+.dash-table tbody tr:nth-child(even) { background: #f8f9fb; }
+.dash-table tbody tr:nth-child(odd)  { background: #ffffff; }
+.dash-table tbody tr:hover           { background: #eaf1fb !important; }
+.dash-table tbody td {
+    padding: 14px 18px;
+    vertical-align: middle;
+    border: none;
+    color: #2d3748;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+/* ── Wish item badges ── */
+.wish-badge {
+    display: inline-flex;
+    flex-direction: column;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #f4f6fb;
+    border: 1px solid #d8dde8;
+    font-size: 0.95rem;
+    white-space: normal;
+    line-height: 1.4;
+    margin: 3px 5px 3px 0;
+    vertical-align: top;
+}
+.wish-badge-sub { font-size: 0.85rem; color: #7a8599; margin-top: 3px; }
+
+/* ── Action links ── */
+.dash-table td a {
+    color: #0d6efd;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.95rem;
+    padding: 4px 10px;
+    border-radius: 5px;
+    transition: background 0.15s;
+    display: inline-block;
+}
+.dash-table td a:hover  { background: #e8f0fe; }
+.dash-table td a.del-link { color: #dc3545; }
+.dash-table td a.del-link:hover { background: #fde8e8; }
+
+/* ── Responsive ── */
+.table-scroll { overflow-x: auto; border-radius: 0 0 12px 12px; }
+</style>
+
+<!-- Page Header -->
+<div class="d-flex flex-column align-items-center mb-4 gap-2 text-center">
+    <div>
+        <h2 class="dash-heading"><i class="fa-solid fa-gauge-high me-2 text-primary"></i>Dashboard</h2>
+        <p class="text-muted mb-0" style="font-size:0.9rem;">FastAPI Blog — Users &amp; Wishes Overview</p>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4 justify-content-center">
+    <div class="col-6 col-sm-4 col-md-2 text-center">
+        <div class="stat-card">
+            <div class="stat-icon bg-primary bg-opacity-10"><i class="fa-solid fa-users text-primary"></i></div>
+            <div><div class="stat-label">Total Users</div><div class="stat-value">{{ pagination.total_items }}</div></div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2 text-center">
+        <div class="stat-card">
+            <div class="stat-icon bg-success bg-opacity-10"><i class="fa-solid fa-star text-success"></i></div>
+            <div><div class="stat-label">Total Wishes</div><div class="stat-value">{{ wishes | length }}</div></div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2 text-center">
+        <div class="stat-card">
+            <div class="stat-icon bg-warning bg-opacity-10"><i class="fa-solid fa-hourglass-half text-warning"></i></div>
+            <div><div class="stat-label">Pending</div><div class="stat-value">{{ wishes | selectattr("status", "equalto", "pending") | list | length }}</div></div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2 text-center">
+        <div class="stat-card">
+            <div class="stat-icon bg-success bg-opacity-10"><i class="fa-solid fa-circle-check text-success"></i></div>
+            <div><div class="stat-label">Completed</div><div class="stat-value">{{ wishes | selectattr("status", "equalto", "completed") | list | length }}</div></div>
+        </div>
+    </div>
+    <div class="col-6 col-sm-4 col-md-2 text-center">
+        <div class="stat-card">
+            <div class="stat-icon bg-danger bg-opacity-10"><i class="fa-solid fa-ban text-danger"></i></div>
+            <div><div class="stat-label">Cancelled</div><div class="stat-value">{{ wishes | selectattr("status", "equalto", "cancelled") | list | length }}</div></div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Users Table ── -->
+{% if current_user.isadmin %}
+<div class="dash-panel">
+    <div class="dash-panel-header">
+        <h5 class="mb-0" style="color:#1e2a3a;font-weight:700;">
+            <i class="fa-solid fa-users me-2 text-primary"></i>Users
+        </h5>
+        <span class="badge bg-primary rounded-pill">{{ pagination.total_items }}</span>
+    </div>
+    {% if users %}
+    <div class="table-scroll">
+        <table class="dash-table">
+            <thead>
+                <tr>
+                    <th style="width:55px;">#ID</th>
+                    <th style="width:160px;">Username</th>
+                    <th style="width:120px;">First Name</th>
+                    <th style="width:120px;">Last Name</th>
+                    <th>Bio</th>
+                    <th class="text-center" style="width:100px;">Role</th>
+                    <th class="text-center" style="width:80px;">Wishes</th>
+                    <th style="width:150px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td><span class="badge bg-secondary">{{ user.id }}</span></td>
+                    <td><i class="fa-solid fa-user me-1 text-muted"></i><strong>{{ user.username }}</strong></td>
+                    <td>{{ user.firstname }}</td>
+                    <td>{{ user.lastname }}</td>
+                    <td style="max-width:280px;">
+                        <span class="d-inline-block text-truncate text-muted" style="max-width:100%;" title="{{ user.bio }}">
+                            {{ user.bio if user.bio else "—" }}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        {% if user.isadmin %}
+                            <span class="badge bg-danger"><i class="fa-solid fa-shield-halved me-1"></i>Admin</span>
+                        {% else %}
+                            <span class="badge bg-secondary"><i class="fa-solid fa-user me-1"></i>User</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center"><span class="badge bg-primary rounded-pill">{{ user.wishes | length }}</span></td>
+                    <td>
+                        {% if current_user.isadmin %}
+                        <button class="btn btn-sm btn-outline-primary update-user-btn"
+                                data-user-id="{{ user.id }}"
+                                data-bio="{{ user.bio | e if user.bio else '' }}"
+                                data-isadmin="{{ 'true' if user.isadmin else 'false' }}"
+                                data-isactive="{{ 'true' if user.isactive else 'false' }}">
+                            <i class="fa-solid fa-pen me-1"></i>Update
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger ms-1 delete-user-btn"
+                                data-user-id="{{ user.id }}"
+                                data-username="{{ user.username | e }}">
+                            <i class="fa-solid fa-trash me-1"></i>Delete
+                        </button>
+                        {% else %}
+                        <span class="text-muted" style="font-size:0.85rem;">
+                            <i class="fa-solid fa-lock me-1"></i>Admin only
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+        <i class="fa-solid fa-users fa-2x mb-3 d-block"></i>
+        <p class="mb-0">No users found. Create one via <a href="/docs" target="_blank">POST /api/users</a>.</p>
+    </div>
+    {% endif %}
+
+    <!-- ── Users Pagination Controls ──────────────────────────────────────── -->
+    {% if pagination.total_pages > 1 %}
+    <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top">
+        <small class="text-muted">
+            <i class="fa-solid fa-file-lines me-1"></i>
+            Page <strong>{{ pagination.current_page }}</strong> of <strong>{{ pagination.total_pages }}</strong>
+            &nbsp;·&nbsp; {{ pagination.total_items }} total users
+            &nbsp;·&nbsp; {{ pagination.page_size }} per page
+        </small>
+        <div class="d-flex gap-2">
+             {% if pagination.has_more %}
+            <a href="/homepage?page={{ pagination.current_page + 1 }}" class="btn btn-sm btn-outline-primary">
+                Next<i class="fa-solid fa-chevron-right ms-1"></i>
+            </a>
+            {% else %}
+            <button class="btn btn-sm btn-outline-primary" disabled>
+                Next<i class="fa-solid fa-chevron-right ms-1"></i>
+            </button>
+            {% endif %}
+            {% if pagination.has_prev %}
+            <a href="/homepage?page={{ pagination.current_page - 1 }}" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-chevron-left me-1"></i>Prev
+            </a>
+            {% else %}
+            <button class="btn btn-sm btn-outline-primary" disabled>
+                <i class="fa-solid fa-chevron-left me-1"></i>Prev
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<button class="btn btn-success btn-lg mb-4" id="createUserBtn">
+    <i class="fa-solid fa-user-plus me-2"></i>Create User
+</button>
+
+{% else %}
+<!-- Non-admin: show access-restricted notice instead of the users table -->
+<div class="dash-panel mb-4">
+    <div class="dash-panel-header">
+        <h5 class="mb-0" style="color:#1e2a3a;font-weight:700;">
+            <i class="fa-solid fa-users me-2 text-primary"></i>Users
+        </h5>
+    </div>
+    <div class="dash-panel-body text-center py-5 text-muted">
+        <i class="fa-solid fa-lock fa-2x mb-3 d-block text-secondary"></i>
+        <p class="mb-0 fw-semibold">Access Restricted</p>
+        <p class="mb-0" style="font-size:0.9rem;">Only administrators can view and manage user accounts.</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- ── Wishes Table ── -->
+<div class="dash-panel">
+    <div class="dash-panel-header">
+        <h5 class="mb-0" style="color:#1e2a3a;font-weight:700;">
+            <i class="fa-solid fa-star me-2 text-warning"></i>
+            {% if current_user.isadmin %}All Wishes{% else %}My Wishes{% endif %}
+        </h5>
+        <span class="badge bg-warning text-dark rounded-pill">
+            {% if current_user.isadmin %}
+                {{ wishes | length }}
+            {% else %}
+                {{ wishes | selectattr("userinfo.id", "equalto", current_user.id) | list | length }}
+            {% endif %}
+        </span>
+    </div>
+
+    {% if not current_user.isadmin %}
+    <div class="px-4 pt-3">
+        <div class="alert alert-info py-2 mb-0" style="font-size:0.88rem;">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            You are viewing <strong>your wishes only</strong>. Admins can see all users' wishes.
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="table-scroll">
+        <table class="dash-table">
+            <thead>
+                <tr>
+                    <th style="width:55px;">#ID</th>
+                    <th style="width:190px;">User</th>
+                    <th>Astrology Message</th>
+                    <th class="text-center" style="width:120px;">Status</th>
+                    <th style="width:290px;">Wish Items</th>
+                    <th style="width:150px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for wish in wishes %}
+                <tr>
+                    <td><span class="badge bg-secondary">{{ wish.id }}</span></td>
+                    <td>
+                        <div><i class="fa-solid fa-user me-1 text-muted"></i><strong>{{ wish.userinfo.username }}</strong></div>
+                        <div class="text-muted" style="font-size:0.9rem;">{{ wish.userinfo.firstname }} {{ wish.userinfo.lastname }}</div>
+                    </td>
+                    <td>{{ wish.astrology_message }}</td>
+                    <td class="text-center">
+                        {% if wish.status == "pending" %}
+                            <span class="badge bg-warning text-dark"><i class="fa-solid fa-hourglass-half me-1"></i>Pending</span>
+                        {% elif wish.status == "completed" %}
+                            <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i>Completed</span>
+                        {% elif wish.status == "cancelled" %}
+                            <span class="badge bg-danger"><i class="fa-solid fa-ban me-1"></i>Cancelled</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ wish.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if wish.wish_list %}
+                            {% for item in wish.wish_list %}
+                                <span class="wish-badge" title="{{ item.item1 }}, {{ item.item2 }}, {{ item.item3 }}">
+                                    <span><i class="fa-solid fa-list-check me-1 text-primary"></i><strong>{{ item.name }}</strong></span>
+                                    <span class="wish-badge-sub">{{ item.item1 }}, {{ item.item2 }}, {{ item.item3 }}</span>
+                                </span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-warning patch-wish-btn"
+                                data-wish-id="{{ wish.id }}"
+                                data-user-id="{{ wish.userinfo.id }}"
+                                data-message="{{ wish.astrology_message | e }}"
+                                data-status="{{ wish.status }}">
+                            <i class="fa-solid fa-pen me-1"></i>Update
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger ms-1 delete-wish-btn"
+                                data-wish-id="{{ wish.id }}">
+                            <i class="fa-solid fa-trash me-1"></i>Delete
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        <i class="fa-solid fa-star fa-2x mb-3 d-block"></i>
+                        <p class="mb-0">No wishes found. Create one using the button below.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<!-- ── Wishes Pagination Controls ──────────────────────────────────────── -->
+{% if wish_pagination.total_pages > 1 %}
+    <div class="d-flex justify-content-between align-items-center px-4 py-3 border-top">
+        <small class="text-muted">
+            <i class="fa-solid fa-file-lines me-1"></i>
+            Page <strong>{{ wish_pagination.current_page }}</strong> of <strong>{{ wish_pagination.total_pages }}</strong>
+            &nbsp;·&nbsp; {{ wish_pagination.total_items }} total wishes
+            &nbsp;·&nbsp; {{ wish_pagination.page_size }} per page
+        </small>
+        <div class="d-flex gap-2">
+             {% if wish_pagination.has_more %}
+            <a href="/homepage?page={{ pagination.current_page }}&wish_page={{ wish_pagination.current_page + 1 }}" class="btn btn-sm btn-outline-warning">
+                Next<i class="fa-solid fa-chevron-right ms-1"></i>
+            </a>
+            {% else %}
+            <button class="btn btn-sm btn-outline-warning" disabled>
+                Next<i class="fa-solid fa-chevron-right ms-1"></i>
+            </button>
+            {% endif %}
+            {% if wish_pagination.has_prev %}
+            <a href="/homepage?page={{ pagination.current_page }}&wish_page={{ wish_pagination.current_page - 1 }}" class="btn btn-sm btn-outline-warning">
+                <i class="fa-solid fa-chevron-left me-1"></i>Prev
+            </a>
+            {% else %}
+            <button class="btn btn-sm btn-outline-warning" disabled>
+                <i class="fa-solid fa-chevron-left me-1"></i>Prev
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+
+<button class="btn btn-success btn-lg mb-4" id="createWishBtn"><i class="fa-solid fa-star me-2"></i>Create Wish</button>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODALS — all CRUD operations happen here via JavaScript + fetch()
+     No page navigation needed. Everything stays on this single page.
+     ══════════════════════════════════════════════════════════════════════════ -->
+
+<!-- ── CREATE USER MODAL ─────────────────────────────────────────────────── -->
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="createUserModalLabel"><i class="fa-solid fa-user-plus me-2"></i>Create New User</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="createUserForm">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="newUsername" required maxlength="25" placeholder="e.g. johndoe">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">First Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="newFirstname" required placeholder="e.g. John">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Last Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="newLastname" required placeholder="e.g. Doe">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="newPassword" required placeholder="min 8 characters">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Confirm Password <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="newConfirmedPassword" required placeholder="repeat password">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Bio <span class="text-muted">(required when account is active)</span></label>
+              <textarea class="form-control" id="newBio" rows="2" placeholder="Short bio about the user"></textarea>
+            </div>
+              <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="newIsadmin">
+                <label class="form-check-label" for="newIsadmin">
+                  <i class="fa-solid fa-shield-halved me-1 text-danger"></i>Admin User
+                  <span class="text-muted fw-normal" style="font-size:0.85rem;">(grants full access)</span>
+                </label>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="newIsactive" checked>
+                <label class="form-check-label" for="newIsactive">
+                  <i class="fa-solid fa-circle-check me-1 text-success"></i>Active Account
+                  <span class="text-muted fw-normal" style="font-size:0.85rem;">(uncheck to deactivate)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success" id="createUserSubmitBtn">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Create User
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── UPDATE USER MODAL (PATCH) ─────────────────────────────────────────── -->
+<div class="modal fade" id="updateUserModal" tabindex="-1" aria-labelledby="updateUserModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="updateUserModalLabel"><i class="fa-solid fa-pen me-2"></i>Update User</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="updateUserForm">
+        <input type="hidden" id="updateUserId">
+        <div class="modal-body">
+          <div class="alert alert-info py-2 mb-3" style="font-size:0.9rem;">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <strong>PATCH</strong> — only the fields you fill in here will be updated.
+            Username and name cannot be changed here; use Swagger <code>/docs</code> for those.
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">New Password <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="updatePassword" required placeholder="Enter new password">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Confirm New Password <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="updateConfirmedPassword" required placeholder="Repeat new password">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Bio</label>
+              <textarea class="form-control" id="updateBio" rows="2" placeholder="Short bio"></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="updateIsadmin">
+                <label class="form-check-label" for="updateIsadmin">
+                  <i class="fa-solid fa-shield-halved me-1 text-danger"></i>Admin User
+                </label>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="updateIsactive">
+                <label class="form-check-label" for="updateIsactive">
+                  <i class="fa-solid fa-circle-check me-1 text-success"></i>Active Account
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="updateUserSubmitBtn">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── DELETE USER CONFIRMATION MODAL ───────────────────────────────────── -->
+<div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="deleteUserModalLabel">
+          <i class="fa-solid fa-triangle-exclamation me-2"></i>Delete User
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="deleteUserId">
+        <p class="mb-1">Are you sure you want to delete user <strong id="deleteUsername" class="text-danger"></strong>?</p>
+        <p class="text-muted mb-0" style="font-size:0.9rem;">
+          <i class="fa-solid fa-circle-exclamation me-1"></i>
+          This action cannot be undone. All wishes linked to this user will also be deleted.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteUserBtn">
+          <i class="fa-solid fa-trash me-1"></i>Yes, Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DELETE WISH CONFIRMATION MODAL ───────────────────────────────────── -->
+<div class="modal fade" id="deleteWishModal" tabindex="-1" aria-labelledby="deleteWishModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="deleteWishModalLabel">
+          <i class="fa-solid fa-triangle-exclamation me-2"></i>Delete Wish
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="deleteWishId">
+        <p class="mb-1">Are you sure you want to delete <strong>Wish #<span id="deleteWishIdDisplay"></span></strong>?</p>
+        <p class="text-muted mb-0" style="font-size:0.9rem;">
+          <i class="fa-solid fa-circle-exclamation me-1"></i>This action cannot be undone.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteWishBtn">
+          <i class="fa-solid fa-trash me-1"></i>Yes, Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── PATCH WISH MODAL ──────────────────────────────────────────────────── -->
+<div class="modal fade" id="patchWishModal" tabindex="-1" aria-labelledby="patchWishModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-warning text-dark">
+        <h5 class="modal-title" id="patchWishModalLabel">
+          <i class="fa-solid fa-star me-2"></i>Update Wish
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="patchWishForm">
+        <input type="hidden" id="patchWishId">
+        <input type="hidden" id="patchWishUserId">
+        <div class="modal-body">
+          <div class="alert alert-info py-2 mb-3" style="font-size:0.9rem;">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <strong>PATCH</strong> — leave a field blank to keep its current value.
+            Adding wish list groups will <strong>replace</strong> all existing wish items.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Astrology Message</label>
+            <input type="text" class="form-control" id="patchAstrologyMessage"
+                   placeholder="Leave blank to keep current message">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Status</label>
+            <select class="form-select" id="patchStatus">
+              <option value="">-- No change --</option>
+              <option value="pending">⏳ Pending</option>
+              <option value="completed">✅ Completed</option>
+              <option value="cancelled">🚫 Cancelled</option>
+            </select>
+          </div>
+
+          <!-- ── Wish List Items (dynamic) ──────────────────────────────── -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold">
+              Wish List Groups
+              <span class="text-muted fw-normal">(leave empty to keep existing items)</span>
+            </label>
+            <div id="patchWishListContainer">
+              <!-- wish list groups added here dynamically -->
+            </div>
+            <button type="button" class="btn btn-outline-warning btn-sm mt-2" id="addPatchWishListGroupBtn">
+              <i class="fa-solid fa-plus me-1"></i>Add Wish List Group
+            </button>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warning" id="patchWishSubmitBtn">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── CREATE WISH MODAL ─────────────────────────────────────────────────── -->
+<div class="modal fade" id="createWishModal" tabindex="-1" aria-labelledby="createWishModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="createWishModalLabel"><i class="fa-solid fa-star me-2"></i>Create New Wish</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="createWishForm">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">User ID <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" id="newWishUserId" required min="1" placeholder="Must be an existing user ID">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Astrology Message <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="newWishMessage" required placeholder="e.g. Great things are coming your way!">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Status</label>
+              <select class="form-select" id="newWishStatus">
+                <option value="pending">⏳ Pending</option>
+                <option value="completed">✅ Completed</option>
+                <option value="cancelled">🚫 Cancelled</option>
+              </select>
+            </div>
+
+            <!-- ── Wish List Items (dynamic) ────────────────────────────── -->
+            <div class="col-12">
+              <label class="form-label fw-semibold">
+                Wish List Groups <span class="text-muted fw-normal">(optional — each group needs a name + 3 items)</span>
+              </label>
+              <div id="wishListContainer">
+                <!-- wish list groups are added here dynamically -->
+              </div>
+              <button type="button" class="btn btn-outline-success btn-sm mt-2" id="addWishListGroupBtn">
+                <i class="fa-solid fa-plus me-1"></i>Add Wish List Group
+              </button>
+            </div>
+
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success" id="createWishSubmitBtn">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Create Wish
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     JAVASCRIPT — api.js provides all fetch() helpers (createUser, patchWish…)
+                  home.js wires all modals, buttons and form submit handlers
+     ══════════════════════════════════════════════════════════════════════════ -->
+<script src="{{ url_for('static', path='js/api.js') }}"></script>
+<script src="{{ url_for('static', path='js/home.js') }}"></script>
+
+{% endblock %}

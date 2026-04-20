@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title_block %}<title>Register — FastAPI Blog</title>{% endblock %}
+{% block childcode_block %}
+
+<style>
+/* ── Register page ── */
+body { background: #f0f2f5 !important; }
+
+.auth-card {
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+    border: 1px solid #e3e6ea;
+    padding: 2.5rem 2rem;
+    max-width: 500px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.auth-logo {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 0.5rem;
+    border: 3px solid #198754;
+}
+
+.auth-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #1e2a3a;
+    margin-bottom: 4px;
+}
+
+.auth-subtitle {
+    font-size: 0.9rem;
+    color: #6c757d;
+    margin-bottom: 1.5rem;
+}
+
+.form-label { font-weight: 600; font-size: 0.9rem; color: #3d4a5c; }
+.form-control { border-radius: 8px; border: 1px solid #d8dde8; font-size: 0.95rem; padding: 0.55rem 0.85rem; }
+.form-control:focus { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,0.12); }
+
+.btn-register {
+    width: 100%;
+    border-radius: 8px;
+    padding: 0.6rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.divider { border: none; border-top: 1px solid #e3e6ea; margin: 1.2rem 0; }
+
+.error-box {
+    background: #fff3f3;
+    border: 1px solid #f5c6c6;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    color: #c0392b;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.input-group-text {
+    border-radius: 0 8px 8px 0;
+    border-left: none;
+    cursor: pointer;
+    background: #f8f9fc;
+}
+
+/* Password strength indicator */
+.pwd-strength { height: 5px; border-radius: 3px; transition: width 0.3s, background 0.3s; margin-top: 6px; }
+.pwd-hint { font-size: 0.78rem; color: #6c757d; margin-top: 4px; }
+</style>
+
+<div class="d-flex align-items-center justify-content-center py-4" style="min-height: calc(100vh - 120px);">
+    <div class="auth-card">
+
+        <!-- Header -->
+        <div class="text-center mb-3">
+            <img src="/static/images/SrinivasaRao.png" alt="Logo" class="auth-logo">
+            <div class="auth-title"><i class="fa-solid fa-user-plus me-2 text-success"></i>Create Account</div>
+            <div class="auth-subtitle">Fill in your details to register a new account.</div>
+        </div>
+
+        <!-- Error message -->
+        {% if error %}
+        <div class="error-box">
+            <i class="fa-solid fa-circle-exclamation me-2"></i>{{ error }}
+        </div>
+        {% endif %}
+
+        <!-- Register Form -->
+        <form method="POST" action="/register" autocomplete="off" id="registerForm">
+
+            <!-- Username -->
+            <div class="mb-3">
+                <label for="username" class="form-label">Username <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-radius:8px 0 0 8px; border-right:none;">
+                        <i class="fa-solid fa-user text-muted"></i>
+                    </span>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="username"
+                        name="username"
+                        placeholder="Choose a username"
+                        value="{{ form_data.username if form_data else '' }}"
+                        maxlength="25"
+                        required
+                        style="border-radius:0 8px 8px 0; border-left:none;"
+                    >
+                </div>
+            </div>
+
+            <!-- First + Last Name -->
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label for="firstname" class="form-label">First Name <span class="text-danger">*</span></label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="firstname"
+                        name="firstname"
+                        placeholder="e.g. John"
+                        value="{{ form_data.firstname if form_data else '' }}"
+                        required
+                    >
+                </div>
+                <div class="col-6">
+                    <label for="lastname" class="form-label">Last Name <span class="text-danger">*</span></label>
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="lastname"
+                        name="lastname"
+                        placeholder="e.g. Doe"
+                        value="{{ form_data.lastname if form_data else '' }}"
+                        required
+                    >
+                </div>
+            </div>
+
+            <!-- Bio -->
+            <div class="mb-3">
+                <label for="bio" class="form-label">
+                    Bio <span class="text-muted fw-normal">(required when account is active)</span>
+                </label>
+                <textarea
+                    class="form-control"
+                    id="bio"
+                    name="bio"
+                    rows="2"
+                    placeholder="Write a short bio about yourself"
+                >{{ form_data.bio if form_data else '' }}</textarea>
+            </div>
+
+            <!-- Password -->
+            <div class="mb-3">
+                <label for="password" class="form-label">Password <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-radius:8px 0 0 8px; border-right:none;">
+                        <i class="fa-solid fa-lock text-muted"></i>
+                    </span>
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="password"
+                        name="password"
+                        placeholder="Min 8 chars: A-Z, a-z, 0-9, @$!%*?&#"
+                        required
+                        style="border-radius:0 8px 8px 0; border-left:none;"
+                        oninput="checkStrength(this.value)"
+                    >
+                    <span class="input-group-text" onclick="togglePass('password','eye1')" title="Show/hide">
+                        <i class="fa-solid fa-eye" id="eye1" style="color:#6c757d;"></i>
+                    </span>
+                </div>
+                <!-- Strength bar -->
+                <div class="bg-light rounded" style="height:5px; margin-top:6px;">
+                    <div class="pwd-strength" id="strengthBar" style="width:0%; background:#dc3545;"></div>
+                </div>
+                <div class="pwd-hint" id="strengthText">
+                    Must contain uppercase, lowercase, digit &amp; special char (@$!%*?&#)
+                </div>
+            </div>
+
+            <!-- Confirm Password -->
+            <div class="mb-4">
+                <label for="confirmed_password" class="form-label">Confirm Password <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-radius:8px 0 0 8px; border-right:none;">
+                        <i class="fa-solid fa-lock text-muted"></i>
+                    </span>
+                    <input
+                        type="password"
+                        class="form-control"
+                        id="confirmed_password"
+                        name="confirmed_password"
+                        placeholder="Repeat your password"
+                        required
+                        style="border-radius:0 8px 8px 0; border-left:none;"
+                    >
+                    <span class="input-group-text" onclick="togglePass('confirmed_password','eye2')" title="Show/hide">
+                        <i class="fa-solid fa-eye" id="eye2" style="color:#6c757d;"></i>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn btn-success btn-register">
+                <i class="fa-solid fa-user-plus me-2"></i>Create Account
+            </button>
+
+        </form>
+
+        <hr style="border:none; border-top:1px solid #e3e6ea; margin:1.2rem 0;">
+
+        <!-- Login link -->
+        <div class="text-center" style="font-size:0.9rem; color:#6c757d;">
+            Already have an account?
+            <a href="/login" class="fw-semibold text-primary text-decoration-none">
+                <i class="fa-solid fa-right-to-bracket me-1"></i>Login here
+            </a>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* ── Show/hide password ── */
+function togglePass(fieldId, iconId) {
+    const f = document.getElementById(fieldId);
+    const i = document.getElementById(iconId);
+    if (f.type === 'password') {
+        f.type = 'text';
+        i.classList.replace('fa-eye', 'fa-eye-slash');
+    } else {
+        f.type = 'password';
+        i.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+}
+
+/* ── Password strength ── */
+function checkStrength(val) {
+    const bar  = document.getElementById('strengthBar');
+    const text = document.getElementById('strengthText');
+    let score  = 0;
+    if (val.length >= 8)                         score++;
+    if (/[A-Z]/.test(val))                       score++;
+    if (/[a-z]/.test(val))                       score++;
+    if (/\d/.test(val))                          score++;
+    if (/[@$!%*?&#]/.test(val))                  score++;
+
+    const levels = [
+        { pct:  '0%', color: '#dc3545', label: '' },
+        { pct: '20%', color: '#dc3545', label: 'Very weak' },
+        { pct: '40%', color: '#fd7e14', label: 'Weak' },
+        { pct: '60%', color: '#ffc107', label: 'Fair' },
+        { pct: '80%', color: '#0dcaf0', label: 'Good' },
+        { pct:'100%', color: '#198754', label: '✓ Strong' },
+    ];
+    bar.style.width      = levels[score].pct;
+    bar.style.background = levels[score].color;
+    text.textContent     = levels[score].label || 'Must contain uppercase, lowercase, digit & special char (@$!%*?&#)';
+    text.style.color     = levels[score].color || '#6c757d';
+}
+</script>
+
+{% endblock %}
+
