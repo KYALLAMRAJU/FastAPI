@@ -354,3 +354,81 @@ document.getElementById("createWishForm").addEventListener("submit", async funct
     }
 });
 
+
+// =============================================================================
+//  PROFILE PICTURE
+//  - #editProfilePicBtn  → open the modal
+//  - #profilePicInput    → preview selected image before upload
+//  - #profilePicForm     → upload via POST /api/users/{id}/profile-pic
+//  - #resetProfilePicBtn → remove custom pic via DELETE endpoint
+// =============================================================================
+
+// ── Read current user ID from the profile pic modal's data attribute ──────────
+const CURRENT_USER_ID = parseInt(document.getElementById("profilePicModal").dataset.userId);
+
+// ── Reset preview when modal is opened (Bootstrap event) ─────────────────────
+document.getElementById("profilePicModal").addEventListener("show.bs.modal", function () {
+    document.getElementById("profilePicInput").value = "";
+    // Reset preview to the currently saved image (the <img> inside the modal)
+    document.getElementById("profilePicPreview").src =
+        document.getElementById("profilePicPreview").dataset.original ||
+        document.getElementById("profilePicPreview").src;
+});
+
+// ── Live preview when a file is chosen ───────────────────────────────────────
+document.getElementById("profilePicInput").addEventListener("change", function () {
+    const file = this.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        document.getElementById("profilePicPreview").src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+});
+
+// ── Upload new profile picture ────────────────────────────────────────────────
+document.getElementById("profilePicForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const btn  = document.getElementById("profilePicSubmitBtn");
+    const file = document.getElementById("profilePicInput").files[0];
+
+    if (!file) {
+        showToast("⚠️ Please select an image file first.", "warning");
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Uploading...';
+
+    const formData = new FormData();
+    formData.append("file", file);   // key must match FastAPI UploadFile param name
+
+    try {
+        await uploadProfilePic(CURRENT_USER_ID, formData);
+        showToast("✅ Profile picture updated!", "success");
+        bootstrap.Modal.getInstance(document.getElementById("profilePicModal")).hide();
+        setTimeout(() => location.reload(), 1500);
+    } catch (err) {
+        showToast("❌ " + err.message, "danger");
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i>Upload';
+    }
+});
+
+// ── Reset to default ──────────────────────────────────────────────────────────
+document.getElementById("resetProfilePicBtn").addEventListener("click", async function () {
+    this.disabled = true;
+    this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Resetting...';
+
+    try {
+        await resetProfilePic(CURRENT_USER_ID);
+        showToast("✅ Profile picture reset to default.", "success");
+        bootstrap.Modal.getInstance(document.getElementById("profilePicModal")).hide();
+        setTimeout(() => location.reload(), 1500);
+    } catch (err) {
+        showToast("❌ " + err.message, "danger");
+        this.disabled = false;
+        this.innerHTML = '<i class="fa-solid fa-rotate-left me-1"></i>Reset to Default';
+    }
+});
+

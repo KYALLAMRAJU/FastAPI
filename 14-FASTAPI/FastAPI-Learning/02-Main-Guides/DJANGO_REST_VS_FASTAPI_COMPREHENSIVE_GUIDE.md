@@ -247,11 +247,11 @@ FastAPI Application
 | **Authentication (JWT)** | `JWTAuthentication` (djangorestframework-simplejwt) | **`python-jose` / `PyJWT`** | `jwt.encode(payload, SECRET_KEY, algorithm='HS256')` | Manual JWT creation/validation in FastAPI |
 | **Authentication (Session)** | `SessionAuthentication` | **Cookie-based auth** | `request.cookies.get('session')` + custom dependency | Uncommon in FastAPI |
 | **Authentication (Basic)** | `BasicAuthentication` | **`HTTPBasic`** | `security = HTTPBasic()` + `HTTPBasicCredentials` | Built into FastAPI security module |
-| **`request.user`** | Automatically populated by middleware | **`current_user = Depends(get_current_user)`** | `async def get_current_user(token: str = Depends(oauth2_scheme))` | Dependency Injection pattern |
-| **`IsAuthenticated`** | `permission_classes = [IsAuthenticated]` | **`Depends(get_current_user)`** | `user: User = Depends(get_current_user)` in function signature | DI acts as the permission gate |
-| **`IsAdminUser`** | `permission_classes = [IsAdminUser]` | **`Depends(require_admin)`** | `async def require_admin(user = Depends(get_current_user)): if not user.is_admin: raise HTTPException(403)` | |
+| **`request.user`** | Automatically populated by middleware | **`current_user = Depends(get_current_user_api)`** | `async def get_current_user_api(token: str = Depends(oauth2_scheme))` | Dependency Injection pattern |
+| **`IsAuthenticated`** | `permission_classes = [IsAuthenticated]` | **`Depends(get_current_user_api)`** | `user: User = Depends(get_current_user_api)` in function signature | DI acts as the permission gate |
+| **`IsAdminUser`** | `permission_classes = [IsAdminUser]` | **`Depends(require_admin)`** | `async def require_admin(user = Depends(get_current_user_api)): if not user.is_admin: raise HTTPException(403)` | |
 | **`AllowAny`** | `permission_classes = [AllowAny]` | **No dependency needed** | Just don't add a `Depends(...)` for auth | Default behavior is open access |
-| **`IsOwnerOrReadOnly`** | Custom permission class | **Custom dependency** | `def is_owner(item_id, user=Depends(get_current_user))` | |
+| **`IsOwnerOrReadOnly`** | Custom permission class | **Custom dependency** | `def is_owner(item_id, user=Depends(get_current_user_api))` | |
 | **`DjangoObjectPermissions`** | Built-in object-level perms | **Custom dependency with DB check** | Query DB inside dependency to check ownership | No built-in equivalent |
 | **`permission_classes` (global)** | `DEFAULT_PERMISSION_CLASSES` in settings | **Global dependency** | `app = FastAPI(dependencies=[Depends(verify_token)])` | Applied to all routes |
 | **`authentication_classes`** | `DEFAULT_AUTHENTICATION_CLASSES` | **Global / per-router dependency** | `router = APIRouter(dependencies=[Depends(oauth2_scheme)])` | |
@@ -296,7 +296,7 @@ FastAPI Application
 | **Form Data** | `request.data` (form) | **`Form(...)`** | `from fastapi import Form; async def login(username: str = Form(...))` | |
 | **File Upload** | `request.FILES` / `FileField` in serializer | **`UploadFile`** | `async def upload(file: UploadFile = File(...))` | |
 | **Request Headers** | `request.headers.get('X-Custom')` | **`Header(...)`** | `async def endpoint(x_custom: str = Header(None))` | Auto-converted `_` → `-` |
-| **`request.user`** | Auto-populated | **`Depends(get_current_user)`** | Injected via dependency | |
+| **`request.user`** | Auto-populated | **`Depends(get_current_user_api)`** | Injected via dependency | |
 | **`request.method`** | `request.method` | **No need** | Determined by decorator `@router.get/post` | |
 | **`request.META`** | `request.META['REMOTE_ADDR']` | **`request.client.host`** | `from fastapi import Request; request.client.host` | |
 | **Cookies** | `request.COOKIES.get('key')` | **`Cookie(...)`** | `async def endpoint(session: str = Cookie(None))` | |
@@ -351,7 +351,7 @@ FastAPI Application
 | **Test Client** | `from rest_framework.test import APIClient` | **`from fastapi.testclient import TestClient`** | `client = TestClient(app)` | Both wrap HTTP calls |
 | **Test Case class** | `class BookTests(APITestCase)` | **Plain function + `pytest`** | `def test_get_books(client):` | FastAPI tests are plain pytest functions |
 | **`client.get()`** | `self.client.get('/api/books/')` | **`client.get('/books/')`** | `response = client.get('/books/')` | |
-| **Authentication in tests** | `self.client.force_authenticate(user=user)` | **Override dependency** | `app.dependency_overrides[get_current_user] = lambda: mock_user` | DI override is very powerful |
+| **Authentication in tests** | `self.client.force_authenticate(user=user)` | **Override dependency** | `app.dependency_overrides[get_current_user_api] = lambda: mock_user` | DI override is very powerful |
 | **Fixtures** | `setUp()` / `setUpTestData()` | **`pytest` fixtures** | `@pytest.fixture def db_session():` | `conftest.py` for shared fixtures |
 | **Async tests** | Limited | **`pytest-asyncio`** | `@pytest.mark.asyncio async def test_endpoint():` | |
 | **Factory** | `factory_boy` | **`factory_boy` or manual** | `UserFactory.create()` | Same library works |
@@ -671,7 +671,7 @@ my_project/
 │   ├── __init__.py
 │   ├── connection.py    ← DB setup
 │   └── db_models.py     ← SQLAlchemy models
-├── dependencies.py      ← Shared dependencies (get_db, get_current_user)
+├── dependencies.py      ← Shared dependencies (get_db, get_current_user_api)
 └── config.py            ← App settings
 ```
 
@@ -2848,9 +2848,9 @@ Each level depends on the one below!
 **How It Works:**
 1. Your endpoint needs: `check_admin` dependency
 2. FastAPI looks at `check_admin`
-3. `check_admin` needs: `get_current_user` dependency
-4. FastAPI looks at `get_current_user`
-5. `get_current_user` needs: `get_db` dependency
+3. `check_admin` needs: `get_current_user_api` dependency
+4. FastAPI looks at `get_current_user_api`
+5. `get_current_user_api` needs: `get_db` dependency
 6. FastAPI looks at `get_db`
 7. FastAPI resolves from BOTTOM UP!
 8. Final result: Your function gets `admin` user already verified!
@@ -2880,7 +2880,7 @@ Each level validates the previous level!
 ```
 get_db()
     ↓
-get_current_user(db)  ← needs database
+get_current_user_api(db)  ← needs database
     ↓
 require_admin(user)   ← needs current user
     ↓
@@ -2899,7 +2899,7 @@ def get_db():
         db.close()
 
 # Level 2 dependency (depends on Level 1)
-async def get_current_user(db: Session = Depends(get_db)):
+async def get_current_user_api(db: Session = Depends(get_db)):
     # get_db is automatically resolved
     user = db.query(User).filter(User.id == 1).first()
     if not user:
@@ -2907,8 +2907,8 @@ async def get_current_user(db: Session = Depends(get_db)):
     return user
 
 # Level 3 dependency (depends on Level 2)
-async def check_admin(user: User = Depends(get_current_user)):
-    # get_current_user is automatically resolved
+async def check_admin(user: User = Depends(get_current_user_api)):
+    # get_current_user_api is automatically resolved
     if not user.is_admin:
         raise HTTPException(status_code=403)
     return user
@@ -2966,7 +2966,7 @@ async def list_users(token: HTTPAuthCredentials = Depends(security)):
     return db.query(User).all()
 
 @app.delete("/users/{user_id}")
-async def delete_user(user_id: int, user: User = Depends(get_current_user)):
+async def delete_user(user_id: int, user: User = Depends(get_current_user_api)):
     # Only authenticated users can delete
     # And only if they're admin
     if not user.is_admin:
@@ -4643,11 +4643,11 @@ def products(p: Pagination = Depends()):
 def get_token(token: str = Header(...)):
     return token
 
-def get_current_user(token: str = Depends(get_token)):
+def get_current_user_api(token: str = Depends(get_token)):
     return {"user": "Alice", "token": token}
 
 @app.get("/me")
-def me(user=Depends(get_current_user)):
+def me(user=Depends(get_current_user_api)):
     return user
 
 # ✅ Global dependency (runs on every request)
@@ -6099,13 +6099,13 @@ def log_action(user_id: int, action: str, resource: str):
     })
 
 @app.delete("/users/{id}")
-def delete_user(id: int, current_user=Depends(get_current_user)):
+def delete_user(id: int, current_user=Depends(get_current_user_api)):
     log_action(current_user["id"], "DELETE", f"user:{id}")
     return {"deleted": id}
 
 # ✅ API key rotation — return new key, invalidate old
 @app.post("/rotate-key")
-def rotate_api_key(current_user=Depends(get_current_user)):
+def rotate_api_key(current_user=Depends(get_current_user_api)):
     import secrets
     new_key = secrets.token_urlsafe(32)
     # save new_key to DB, invalidate old...
@@ -6581,7 +6581,7 @@ def create_access_token(data: dict, expires_minutes: int = 30) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
 # ── Dependency: get current user from token ───────────────────────────────────
-async def get_current_user(
+async def get_current_user_api(
     token: str = Depends(oauth2_scheme),   # ← FastAPI extracts Bearer token
     db: Session = Depends(get_db)
 ) -> User:
@@ -6604,7 +6604,7 @@ async def get_current_user(
     return user
 
 # ── Dependency: require active user ──────────────────────────────────────────
-async def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
+async def get_current_active_user(current_user: User = Depends(get_current_user_api)) -> User:
     if not current_user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
     return current_user
@@ -6803,7 +6803,7 @@ user_limiter = Limiter(key_func=get_user_id)
 
 @app.get("/api/premium")
 @user_limiter.limit("1000/day")
-async def premium_data(request: Request, user=Depends(get_current_user)):
+async def premium_data(request: Request, user=Depends(get_current_user_api)):
     return {"data": "premium content"}
 ```
 
@@ -7891,7 +7891,7 @@ def create_access_token(data: dict, expires_delta: timedelta = None):
     return encoded_jwt
 
 
-async def get_current_user(credentials: HTTPAuthCredentials = Depends(security)):
+async def get_current_user_api(credentials: HTTPAuthCredentials = Depends(security)):
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -7935,7 +7935,7 @@ async def login(credentials: UserCredentials, db: Session = Depends(get_db)):
 
 
 @app.get("/profile")
-async def user_profile(current_user: dict = Depends(get_current_user)):
+async def user_profile(current_user: dict = Depends(get_current_user_api)):
     return {
         "user_id": current_user["user_id"],
         "message": "User profile retrieved successfully"

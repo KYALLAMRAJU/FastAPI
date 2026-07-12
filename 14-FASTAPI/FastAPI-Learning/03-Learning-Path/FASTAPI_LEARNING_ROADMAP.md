@@ -166,7 +166,7 @@ Endpoints:
 1. get_db() - Database session dependency
 2. common_parameters() - Pagination params
 3. verify_token() - Token validation
-4. get_current_user() - Get current user from token
+4. get_current_user_api() - Get current user from token
 5. require_admin() - Admin-only access
 
 Use them in endpoints:

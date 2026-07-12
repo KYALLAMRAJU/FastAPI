@@ -7,13 +7,11 @@ import os
 # this is the connection string for the test database which is used for running the tests and it should point to a separate test database to avoid any potential issues with the development or production databases
 os.environ["POSTGRES_URL"] = ("postgresql+psycopg://testuser:testpassword@localhost/fastapi_test")
 
-from collections.abc import \
-    AsyncGenerator  # this is used for type hinting the async generator function
+from collections.abc import AsyncGenerator  # this is used for type hinting the async generator function
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import (AsyncSession, async_sessionmaker,
-                                    create_async_engine)
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from database import Base, get_db
@@ -88,7 +86,6 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient]:
 
 
 import models
-
 
 #the use of AsyncSession and AsyncClient in the below functions is as follows:
 #1.AsyncSession is used for interacting with the database in an asynchronous manner, which allows us to perform database operations without blocking the event loop and it is used in the seed_admin_user function to directly insert an admin user into the database for testing purposes.

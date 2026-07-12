@@ -1,23 +1,24 @@
-import math
 from typing import Annotated
 
 # ...existing code...
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import \
-    AsyncSession  # used to define the type of the database session that will be injected into our API endpoints using FastAPI's dependency injection system. It allows us to work with the database asynchronously, which can improve performance and scalability in web applications.
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,  # used to define the type of the database session that will be injected into our API endpoints using FastAPI's dependency injection system. It allows us to work with the database asynchronously, which can improve performance and scalability in web applications.
+)
 from sqlalchemy.orm import selectinload
 
 import models
-from auth import get_current_user
+from auth import get_current_user_api
+
 # ─── MODELS & SCHEMAS IMPORTS (for defining data structures and response models) ─────
 from database import *
 from schemas import *
-from validations import wishlist as WishListSchema
+from schemas import wishlist as WishListSchema
 
-router=APIRouter()
+router = APIRouter()
 
-#db:Annotated[Session,Depends(get_db)] means that the db parameter is expected to be of type Session, and its value will be provided by the get_db function through FastAPI's dependency injection system. The Annotated type hint is used to indicate that the Session object is being injected as a dependency, allowing us to use it within the create_user function to interact with the database.
+# db:Annotated[Session,Depends(get_db)] means that the db parameter is expected to be of type Session, and its value will be provided by the get_db function through FastAPI's dependency injection system. The Annotated type hint is used to indicate that the Session object is being injected as a dependency, allowing us to use it within the create_user function to interact with the database.
 
 
 def _build_wish_response(new_wish: models.Wish) -> dict:
@@ -26,28 +27,30 @@ def _build_wish_response(new_wish: models.Wish) -> dict:
     into a dict that matches WishResponse.  Used by both create_wish and
     create_wishes_bulk so the transformation logic lives in one place.
     """
-    wish_list_dict = {item.name: WishListSchema(item1=item.item1, item2=item.item2, item3=item.item3) for item in new_wish.wish_list}
+    wish_list_dict = {
+        item.name: WishListSchema(item1=item.item1, item2=item.item2, item3=item.item3) for item in new_wish.wish_list
+    }
     return {
-        "id":                new_wish.id,
-        "userinfo":          UserResponse.model_validate(new_wish.userinfo).model_dump(),
+        "id": new_wish.id,
+        "userinfo": UserResponse.model_validate(new_wish.userinfo).model_dump(),
         "astrology_message": new_wish.astrology_message,
-        "status":            new_wish.status,
-        "wish_list":         wish_list_dict,
+        "status": new_wish.status,
+        "wish_list": wish_list_dict,
     }
 
 
 @router.get("", response_model=PaginatedWishResponse)
 async def get_wish(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[models.User, Depends(get_current_user)],
-    user_id: Optional[int] = None,
-    wish_id: Optional[int] = None,
-    page: int = Query(default=1,  ge=1,       description="Page number — starts at 1"),
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
+    user_id: int | None = None,
+    wish_id: int | None = None,
+    page: int = Query(default=1, ge=1, description="Page number — starts at 1"),
     page_size: int = Query(default=10, ge=1, le=100, description="Wishes list per page (1–100, default 10)"),
 ):
     skip = (page - 1) * page_size  # e.g. page=2, page_size=10 → skip=10
 
-    #if wish_id is provided, check permissions (no pagination needed)
+    # if wish_id is provided, check permissions (no pagination needed)
     if wish_id is not None:
         result = await db.execute(
             select(models.Wish)
@@ -63,8 +66,13 @@ async def get_wish(
         return PaginatedWishResponse(
             data=[WishResponse(**_build_wish_response(wish))],
             pagination=Pagination(
-                total_items=1, total_pages=1, current_page=1,
-                page_size=page_size, skip=0, limit=page_size, has_more=False,
+                total_items=1,
+                total_pages=1,
+                current_page=1,
+                page_size=page_size,
+                skip=0,
+                limit=page_size,
+                has_more=False,
             ),
         )
 
@@ -74,7 +82,9 @@ async def get_wish(
 
     # Calculate total_items for pagination
     if user_id is not None:
-        total_items_result = await db.execute(select(func.count()).select_from(models.Wish).where(models.Wish.user_id == user_id))
+        total_items_result = await db.execute(
+            select(func.count()).select_from(models.Wish).where(models.Wish.user_id == user_id)
+        )
         total_items = total_items_result.scalar_one() or 0
     else:
         # Admin and no user_id: count all wishes
@@ -84,7 +94,9 @@ async def get_wish(
     # If user_id is provided, check permissions
     if user_id is not None:
         if not current_user.isadmin and user_id != current_user.id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not allowed to view other users' wishes.")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="You are not allowed to view other users' wishes."
+            )
         result = await db.execute(
             select(models.Wish)
             .options(selectinload(models.Wish.userinfo), selectinload(models.Wish.wish_list))
@@ -133,31 +145,35 @@ async def get_wish(
         )
 
 
-
 @router.post("/create", response_model=WishResponse, status_code=status.HTTP_201_CREATED)
 async def create_wish(
     wish_data: WishCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[models.User, Depends(get_current_user)]
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
 ):
 
     # Step 1: Verify the user exists
-    existing_user = await db.execute(
-        select(models.User)
-        .where(models.User.id == wish_data.user_id)
-    )
+    existing_user = await db.execute(select(models.User).where(models.User.id == wish_data.user_id))
     result = existing_user.scalar_one_or_none()
     if not result:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User with id {wish_data.user_id} not found. Create user first via POST /api/createuser/")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with id {wish_data.user_id} not found. Create user first via POST /api/createuser/",
+        )
 
-    #step 1.1 verify if logged in user is only creating wish for his userid and not for other users
+    # step 1.1 verify if logged in user is only creating wish for his userid and not for other users
 
     if current_user.id != wish_data.user_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"You can only create wishes for your own user id {current_user.id}.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You can only create wishes for your own user id {current_user.id}.",
+        )
 
     # Step 2: Prepare wish_items (do not commit yet)
     wish_items = [
-        models.WishItem(name=name, item1=items.item1, item2=items.item2, item3=items.item3) for name, items in wish_data.wish_list.items()]
+        models.WishItem(name=name, item1=items.item1, item2=items.item2, item3=items.item3)
+        for name, items in wish_data.wish_list.items()
+    ]
 
     # Step 3: Prepare Wish (do not commit yet)
     new_wish = models.Wish(
@@ -186,46 +202,56 @@ async def create_wish(
 
     # Step 7: Commit only if validation passes
     await db.commit()
-    await db.refresh(new_wish,attribute_names=['astrology_message','status','wish_list','user_id'])
+    await db.refresh(new_wish, attribute_names=["astrology_message", "status", "wish_list", "user_id"])
     return response_data
 
 
-@router.put("/{user_id}", response_model=list[WishResponse], status_code=status.HTTP_200_OK, summary="Update all wishes for a user")
+@router.put(
+    "/{user_id}",
+    response_model=list[WishResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Update all wishes for a user",
+)
 async def wish_update(
     user_id: int,
     wish_data: WishUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[models.User, Depends(get_current_user)],
-    wish_id: Optional[int] = None
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
+    wish_id: int | None = None,
 ):
 
     # Step 1: Verify the user exists
-    existing_user = await db.execute(
-        select(models.User)
-        .where(models.User.id == user_id)
-    )
+    existing_user = await db.execute(select(models.User).where(models.User.id == user_id))
     result = existing_user.scalar_one_or_none()
     if not result:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                            detail=f"User with id {user_id} not found. Create user first via POST /api/createuser/")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with id {user_id} not found. Create user first via POST /api/createuser/",
+        )
 
     # step 1.1 verify if logged in user is only updating wishes for his own user id
     if not current_user.isadmin and current_user.id != user_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail=f"You can only update wishes for your own user id {current_user.id}.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You can only update wishes for your own user id {current_user.id}.",
+        )
 
     # Step 2: Get all wishes for this user and wish_id (if provided)
     # FIX: await db.execute() first, then call .scalars().all() on the CursorResult
     _q = await db.execute(
-        select(models.Wish).options(selectinload(models.Wish.wish_list),selectinload(models.Wish.userinfo))
+        select(models.Wish)
+        .options(selectinload(models.Wish.wish_list), selectinload(models.Wish.userinfo))
         .where(
             models.Wish.user_id == user_id,
-            models.Wish.id == wish_id  # AND condition: both user_id and wish_id must match
+            models.Wish.id == wish_id,  # AND condition: both user_id and wish_id must match
         )
     )
     wishes = _q.scalars().all()
     if not wishes:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No wishes found for user id {user_id} and wish id {wish_id}. or the wish id :{wish_id} is not related to the user:{user_id}.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No wishes found for user id {user_id} and wish id {wish_id}. or the wish id :{wish_id} is not related to the user:{user_id}.",
+        )
 
     # Step 3: Update each existing wish (do NOT create new ones)
     for wish in wishes:
@@ -233,10 +259,12 @@ async def wish_update(
         wish.status = wish_data.status
         # Replace wish items: clear old ones, add new ones
         wish.wish_list.clear()
-        wish.wish_list.extend([
-            models.WishItem(name=name, item1=items.item1, item2=items.item2, item3=items.item3)
-            for name, items in wish_data.wish_list.items()
-        ])
+        wish.wish_list.extend(
+            [
+                models.WishItem(name=name, item1=items.item1, item2=items.item2, item3=items.item3)
+                for name, items in wish_data.wish_list.items()
+            ]
+        )
 
     await db.flush()
     for wish in wishes:
@@ -252,68 +280,80 @@ async def wish_update(
     # Step 5: Commit only if all validations pass
     await db.commit()
     for wish in wishes:
-        await db.refresh(wish,attribute_names=['astrology_message','status','wish_list','user_id'])
+        await db.refresh(wish, attribute_names=["astrology_message", "status", "wish_list", "user_id"])
     return responses
 
 
 # ── WishPatch schema — all fields optional (only send what you want to change) ─
-@router.patch("/{user_id}", response_model=list[WishResponse], status_code=status.HTTP_200_OK, summary="Partially update wishes for a user (only send fields you want to change)")
+@router.patch(
+    "/{user_id}",
+    response_model=list[WishResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Partially update wishes for a user (only send fields you want to change)",
+)
 async def wish_patch(
     user_id: int,
     wish_data: WishPatch,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[models.User, Depends(get_current_user)],
-    wish_id: Optional[int] = None
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
+    wish_id: int | None = None,
 ):
 
     # Step 1: Verify the user exists
-    existing_user = await db.execute(
-        select(models.User)
-        .where(models.User.id == user_id)
-    )
+    existing_user = await db.execute(select(models.User).where(models.User.id == user_id))
     result = existing_user.scalar_one_or_none()
     if not result:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                            detail=f"User with id {user_id} not found. Create user first via POST /api/createuser/")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User with id {user_id} not found. Create user first via POST /api/createuser/",
+        )
 
     # step 1.1 verify if logged in user is only updating wishes for his own user id
     if not current_user.isadmin and current_user.id != user_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail=f"You can only update wishes for your own user id {current_user.id}.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You can only update wishes for your own user id {current_user.id}.",
+        )
 
     # Step 2: Get wishes — both user_id AND wish_id must match
     # FIX: await db.execute() first, then call .scalars().all() on the CursorResult
     _q = await db.execute(
-        select(models.Wish).options(selectinload(models.Wish.wish_list),selectinload(models.Wish.userinfo)).where(
+        select(models.Wish)
+        .options(selectinload(models.Wish.wish_list), selectinload(models.Wish.userinfo))
+        .where(
             models.Wish.user_id == user_id,
-            models.Wish.id == wish_id  # AND condition
+            models.Wish.id == wish_id,  # AND condition
         )
     )
     wishes = _q.scalars().all()
     if not wishes:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Wish id {wish_id} not found for user id {user_id}.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Wish id {wish_id} not found for user id {user_id}."
+        )
 
     # Step 3: Only update fields that were actually sent ← KEY difference vs PUT
     # exclude_unset=True → returns ONLY fields the user explicitly sent in the request body
     # e.g. if user sends {"status": "completed"}, update_data = {"status": "completed"} only
     # fields not sent (astrology_message, wish_list) are excluded entirely — not even None
-    #model_dump is a method used for converting a Pydantic model instance into a dictionary.It allows you to extract the data from the model in a format that can be easily manipulated or used for further processing.
+    # model_dump is a method used for converting a Pydantic model instance into a dictionary.It allows you to extract the data from the model in a format that can be easily manipulated or used for further processing.
     # The exclude_unset=True parameter is an option that can be passed to the model_dump method to specify that only fields that have been explicitly set (i.e., those that were included in the original input data)
     # should be included in the resulting dictionary. This is useful for scenarios where you want to update only certain fields of an existing object without affecting others that were not provided in the update
 
     update_data = wish_data.model_dump(exclude_unset=True)
 
     for wish in wishes:
-        if "astrology_message" in update_data:        # only update if sent
+        if "astrology_message" in update_data:  # only update if sent
             wish.astrology_message = update_data["astrology_message"]
-        if "status" in update_data:                   # only update if sent
+        if "status" in update_data:  # only update if sent
             wish.status = update_data["status"]
-        if "wish_list" in update_data:                # only replace wish_list if sent
+        if "wish_list" in update_data:  # only replace wish_list if sent
             wish.wish_list.clear()
-            wish.wish_list.extend([
-                models.WishItem(name=name, item1=items.item1, item2=items.item2, item3=items.item3)
-                for name, items in update_data["wish_list"].items()
-            ])
+            wish.wish_list.extend(
+                [
+                    models.WishItem(name=name, item1=items.item1, item2=items.item2, item3=items.item3)
+                    for name, items in update_data["wish_list"].items()
+                ]
+            )
 
     await db.flush()
     for wish in wishes:
@@ -329,41 +369,47 @@ async def wish_patch(
     # Step 5: Commit only if all validations pass
     await db.commit()
     for wish in wishes:
-        await db.refresh(wish,attribute_names=['astrology_message','status','wish_list','user_id'])
+        await db.refresh(wish, attribute_names=["astrology_message", "status", "wish_list", "user_id"])
     return responses
 
 
-@router.delete("/{wish_id}",  status_code=status.HTTP_204_NO_CONTENT, summary="Delete a wish for a particular user")
+@router.delete("/{wish_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a wish for a particular user")
 async def delete_wish(
     db: Annotated[AsyncSession, Depends(get_db)],
     wish_id: int,
-    user_id:int,
-    current_user: Annotated[models.User, Depends(get_current_user)]
+    user_id: int,
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
 ):
     # step 1.1 verify if logged in user is only creating wish for his userid and not for other users
 
     if current_user.id != user_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail=f"You can only delete wishes for your own user id {current_user.id}.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You can only delete wishes for your own user id {current_user.id}.",
+        )
     if wish_id is not None:
-        wish =await  db.execute(select(models.Wish).where(models.Wish.id == wish_id))
-        result=wish.scalar_one_or_none()
+        wish = await db.execute(select(models.Wish).where(models.Wish.id == wish_id))
+        result = wish.scalar_one_or_none()
         if not result:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Wish with id {wish_id} not found.")
         await db.delete(result)
         await db.commit()
 
 
-@router.post("/api/wishes/bulk",response_model=list[WishResponse],status_code=status.HTTP_201_CREATED,summary="Create multiple wishes in one request",
+@router.post(
+    "/api/wishes/bulk",
+    response_model=list[WishResponse],
+    status_code=status.HTTP_201_CREATED,
+    summary="Create multiple wishes in one request",
     description=(
         "Send a JSON **array** of wish objects.  All wishes are validated first — "
         "if any user_id is missing the entire batch is rejected (nothing is saved). "
         "On success every wish is committed atomically.\n\n"
         "**wish_list format** — keys are your list names, values are the three items:\n"
         "```json\n"
-        "\"wish_list\": {\n"
-        "  \"Fitness\": {\"item1\": \"Dumbbells\", \"item2\": \"Mat\",    \"item3\": \"Bottle\"},\n"
-        "  \"Travel\":  {\"item1\": \"Bag\",       \"item2\": \"Camera\",\"item3\": \"Map\"}\n"
+        '"wish_list": {\n'
+        '  "Fitness": {"item1": "Dumbbells", "item2": "Mat",    "item3": "Bottle"},\n'
+        '  "Travel":  {"item1": "Bag",       "item2": "Camera","item3": "Map"}\n'
         "}\n"
         "```"
     ),
@@ -371,7 +417,7 @@ async def delete_wish(
 async def create_wishes_bulk(
     wishes_data: list[WishCreate],
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[models.User, Depends(get_current_user)]
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
 ):
     """
     Creates multiple wishes for one or more users in a single atomic request.
@@ -404,14 +450,13 @@ async def create_wishes_bulk(
     Do NOT wrap them in an extra dict level like {"additionalProp1": {"Fitness": {...}}}.
     """
     if not wishes_data:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request body must be a non-empty array of wish objects.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Request body must be a non-empty array of wish objects."
+        )
 
     # ── Pass 1: verify ALL users exist before touching the DB ─────────────────
     for idx, wd in enumerate(wishes_data):
-        exists = await db.execute(
-            select(models.User)
-            .where(models.User.id == wd.user_id)
-        )
+        exists = await db.execute(select(models.User).where(models.User.id == wd.user_id))
         result = exists.scalar_one_or_none()
         if not result:
             raise HTTPException(
@@ -441,7 +486,7 @@ async def create_wishes_bulk(
     responses = []
     for new_wish in new_wishes:
         resp = _build_wish_response(new_wish)
-        WishResponse.model_validate(resp)   # raises if anything is wrong
+        WishResponse.model_validate(resp)  # raises if anything is wrong
         responses.append(resp)
 
     # ── Pass 4: commit only when everything is valid ──────────────────────────
@@ -450,5 +495,3 @@ async def create_wishes_bulk(
         await db.refresh(new_wish)
 
     return responses
-
-

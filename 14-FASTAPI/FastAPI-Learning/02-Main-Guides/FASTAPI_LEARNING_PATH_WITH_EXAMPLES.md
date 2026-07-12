@@ -525,11 +525,11 @@ def list_products(pagination: Pagination = Depends()):
 def get_token(token: str = Header(...)):
     return token
 
-def get_current_user(token: str = Depends(get_token)):
+def get_current_user_api(token: str = Depends(get_token)):
     return {"user": "Alice", "token": token}
 
 @app.get("/profile")
-def profile(user=Depends(get_current_user)):
+def profile(user=Depends(get_current_user_api)):
     return user
 ```
 
@@ -741,12 +741,12 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
     token = create_access_token({"sub": form_data.username})
     return {"access_token": token, "token_type": "bearer"}
 
-async def get_current_user(token: str = Depends(oauth2_scheme)):
+async def get_current_user_api(token: str = Depends(oauth2_scheme)):
     payload = decode_token(token)
     return {"username": payload.get("sub")}
 
 @app.get("/me")
-async def me(user=Depends(get_current_user)):
+async def me(user=Depends(get_current_user_api)):
     return user
 ```
 
@@ -764,7 +764,7 @@ class Role(str, Enum):
     ADMIN = "admin"
 
 def require_role(required_role: Role):
-    def checker(current_user=Depends(get_current_user)):
+    def checker(current_user=Depends(get_current_user_api)):
         if current_user["role"] != required_role:
             raise HTTPException(status_code=403, detail="Not enough permissions")
         return current_user
@@ -1665,7 +1665,7 @@ def log_action(user_id: int, action: str, resource: str):
     })
 
 @app.delete("/users/{id}")
-def delete_user(id: int, current_user=Depends(get_current_user)):
+def delete_user(id: int, current_user=Depends(get_current_user_api)):
     log_action(current_user["id"], "DELETE", f"user:{id}")
     # ... delete logic
     return {"deleted": id}

@@ -1,10 +1,6 @@
-from typing import Literal, Optional
+from typing import Literal
 
-from pydantic import (BaseModel, ConfigDict, EmailStr, Field, SecretStr,
-                      computed_field)
-
-from validations import (  # user = full model with uid, wishlist = item1/item2/item3
-    user, wishlist)
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
 
 # ── HOW * WORKS IN SWAGGER ────────────────────────────────────────────────────
 # Field(...)              → required  → Swagger shows red * beside the field name
@@ -20,9 +16,9 @@ class UserCreate(BaseModel):
     password:           str            = Field(min_length=8,  title="password *",            description="Password (min 8 characters recommended)")
     confirmed_password: str            = Field(...,  title="confirmed_password *",  description="Must match the password field exactly")
     email               : EmailStr       = Field(...,  title="email *",               description="Email address of the user")
-    bio:                Optional[str]  = Field("",   title="bio",                   description="Short bio about the user (optional)")
-    isadmin:            Optional[bool] = Field(False, title="isadmin",              description="Whether the user has admin privileges (optional, default: false)")
-    isactive:           Optional[bool] = Field(True,  title="isactive",             description="Whether the user account is active (optional, default: true)")
+    bio:                str | None  = Field("",   title="bio",                   description="Short bio about the user (optional)")
+    isadmin:            bool | None = Field(False, title="isadmin",              description="Whether the user has admin privileges (optional, default: false)")
+    isactive:           bool | None = Field(True,  title="isactive",             description="Whether the user account is active (optional, default: true)")
 
     from pydantic import model_validator
     @model_validator(mode="after")
@@ -45,12 +41,13 @@ class UserCreate(BaseModel):
         return self.username
 
 class UserPatch(BaseModel):
-    password:           Optional[str]  = Field(None,  title="password",           description="Password (min 8 characters recommended)")
-    confirmed_password: Optional[str]  = Field(None,  title="confirmed_password", description="Must match the password field exactly")
-    bio:                Optional[str]  = Field(None,  title="bio",                description="Short bio about the user (optional)")
-    email:              Optional[EmailStr] = Field(None,  title="email",              description="Email address of the user (optional)")
-    isadmin:            Optional[bool] = Field(None,  description="Whether the user has admin privileges (optional, default: false)")
-    isactive:           Optional[bool] = Field(None,  description="Whether the user account is active")
+    password:           str | None  = Field(None,  title="password",           description="Password (min 8 characters recommended)")
+    confirmed_password: str | None  = Field(None,  title="confirmed_password", description="Must match the password field exactly")
+    bio:                str | None  = Field(None,  title="bio",                description="Short bio about the user (optional)")
+    email:              EmailStr | None = Field(None,  title="email",              description="Email address of the user (optional)")
+    isadmin:            bool | None = Field(None,  description="Whether the user has admin privileges (optional, default: false)")
+    isactive:           bool | None = Field(None,  description="Whether the user account is active")
+
 
     from pydantic import model_validator
     @model_validator(mode="after")
@@ -61,15 +58,18 @@ class UserPatch(BaseModel):
 
 
 class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True) #
+    # the from_attribute here means that the model can be created from an ORM object (like a SQLAlchemy model) and will automatically map the attributes to the fields in the Pydantic model.
+
     id:                 int            = Field(description="Auto-generated user ID (server assigned)")
     username:           str            = Field(description="Unique username for the user")
     firstname:          str            = Field(description="First name of the user")
     lastname:           str            = Field(description="Last name of the user")
     email:              EmailStr       = Field(description="Email address of the user")
-    bio:                Optional[str]  = Field("", description="Short bio about the user")
-    isadmin:            Optional[bool] = Field(False, description="Whether the user has admin privileges")
-    isactive:           Optional[bool] = Field(True,  description="Whether the user account is active")
+    bio:                str | None  = Field("",    description="Short bio about the user")
+    isadmin:            bool | None = Field(False, description="Whether the user has admin privileges")
+    isactive:           bool | None = Field(True,  description="Whether the user account is active")
+    image_file:         str | None  = Field(None,  description="Profile picture filename (None = using default picture)")
 
 
 # ── Pagination metadata — must be defined BEFORE PaginatedUsersResponse ───────
@@ -89,6 +89,48 @@ class PaginatedUsersResponse(BaseModel):
     pagination: Pagination         = Field(description="Pagination metadata (totals, current page, etc.)")
 
 
+
+#-----TOKEN SCHEMAS-------------
+
+class Token(BaseModel):
+    access_token: str = Field(description="Access token")
+    token_type: str = Field(description="Token type")
+
+
+# ── Response schema — login token ────────────────────────────────────────────
+class TokenResponse(BaseModel):
+    access_token: str          = Field(description="JWT access token to use as Bearer token in Authorization header")
+    token_type:   str          = Field(default="bearer", description="Token type — always 'bearer'")
+    expires_at:   int          = Field(description="Unix timestamp when the token expires")
+    user:         UserResponse = Field(description="Logged-in user details")
+
+
+#the below schema is for forgot password endpoint
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr = Field(description="Email address of the user to reset password")
+
+#this below is for when user clicks the link and submits the new password
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(description="New password of the user")
+
+#this below for logged in user who want to change password
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(description="Current password of the user")
+    new_password: str = Field(description="New password of the user")
+
+
+#---------------------------------------------------------------------------------------------------------------------------------------------------
+
+# -- Wishlist item schema (moved from validations.py) -------------------------
+class wishlist(BaseModel):
+    # name is NOT a field here � it becomes the dictionary KEY in wish_list
+    # e.g. wish_list: { "Birthday Gifts": { "item1": "...", ... } }
+    item1: str
+    item2: str
+    item3: str
+
+
 class WishCreate(BaseModel):
     user_id:            int                                    = Field(...,                description="ID of an existing user (create user first via POST /api/createuser/)", title="user_id *")
     astrology_message:  str                                    = Field(...,                description="Astrological message for this wish",                  title="astrology_message *")
@@ -104,9 +146,9 @@ class WishUpdate(BaseModel):
 
 
 class WishPatch(BaseModel):
-    astrology_message: Optional[str]                                        = None  # send only this to update just the message
-    status:            Optional[Literal["pending","completed","cancelled"]] = None  # send only this to update just the status
-    wish_list:         Optional[dict[str, wishlist]]                  = None  # send only this to replace wish items
+    astrology_message: str | None                                        = None  # send only this to update just the message
+    status:            Literal["pending", "completed", "cancelled"] | None = None  # send only this to update just the status
+    wish_list:         dict[str, wishlist] | None                  = None  # send only this to replace wish items
 
 
 # ── Response schema — single wish ─────────────────────────────────────────────
@@ -141,32 +183,6 @@ class UserWishesResponse(BaseModel):
     wishes:             list[WishDetail]                           = Field(description="All wishes for this user without repeating userinfo")
 
 
-#-----TOKEN SCHEMAS-------------
-
-class Token(BaseModel):
-    access_token: str = Field(description="Access token")
-    token_type: str = Field(description="Token type")
 
 
-# ── Response schema — login token ────────────────────────────────────────────
-class TokenResponse(BaseModel):
-    access_token: str          = Field(description="JWT access token to use as Bearer token in Authorization header")
-    token_type:   str          = Field(default="bearer", description="Token type — always 'bearer'")
-    expires_at:   int          = Field(description="Unix timestamp when the token expires")
-    user:         UserResponse = Field(description="Logged-in user details")
-
-
-#the below schema is for forgot password endpoint
-class ForgotPasswordRequest(BaseModel):
-    email: EmailStr = Field(description="Email address of the user to reset password")
-
-#this below is for when user clicks the link and submits the new password
-class ResetPasswordRequest(BaseModel):
-    token: str
-    new_password: str = Field(description="New password of the user")
-
-#this below for logged in user who want to change password
-class ChangePasswordRequest(BaseModel):
-    current_password: str = Field(description="Current password of the user")
-    new_password: str = Field(description="New password of the user")
 

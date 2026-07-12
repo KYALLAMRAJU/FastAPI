@@ -343,11 +343,11 @@ async def verify_token(token: str):
         raise HTTPException(status_code=401)
     return token
 
-async def get_current_user(token: str = Depends(verify_token)):
+async def get_current_user_api(token: str = Depends(verify_token)):
     return {"user": "john", "token": token}
 
 @app.get("/users/me")
-async def read_user(current_user: dict = Depends(get_current_user)):
+async def read_user(current_user: dict = Depends(get_current_user_api)):
     return current_user
 ```
 

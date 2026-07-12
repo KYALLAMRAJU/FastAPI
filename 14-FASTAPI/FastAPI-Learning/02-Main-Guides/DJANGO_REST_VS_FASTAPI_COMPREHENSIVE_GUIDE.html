@@ -958,7 +958,7 @@ FastAPI handles BOTH automatically!</p>
 │   ├── __init__.py
 │   ├── connection.py    ← DB setup
 │   └── db_models.py     ← SQLAlchemy models
-├── dependencies.py      ← Shared dependencies (get_db, get_current_user)
+├── dependencies.py      ← Shared dependencies (get_db, get_current_user_api)
 └── config.py            ← App settings
 </code></pre>
 <p><strong>Step 1: Create a router file (<code>routers/users.py</code>)</strong></p>
@@ -2774,9 +2774,9 @@ Get Database
 <p><strong>How It Works:</strong><br />
 1. Your endpoint needs: <code>check_admin</code> dependency<br />
 2. FastAPI looks at <code>check_admin</code><br />
-3. <code>check_admin</code> needs: <code>get_current_user</code> dependency<br />
-4. FastAPI looks at <code>get_current_user</code><br />
-5. <code>get_current_user</code> needs: <code>get_db</code> dependency<br />
+3. <code>check_admin</code> needs: <code>get_current_user_api</code> dependency<br />
+4. FastAPI looks at <code>get_current_user_api</code><br />
+5. <code>get_current_user_api</code> needs: <code>get_db</code> dependency<br />
 6. FastAPI looks at <code>get_db</code><br />
 7. FastAPI resolves from BOTTOM UP!<br />
 8. Final result: Your function gets <code>admin</code> user already verified!</p>
@@ -2800,7 +2800,7 @@ Valid ID
 <p><strong>Common Nesting Pattern:</strong></p>
 <pre><code>get_db()
     ↓
-get_current_user(db)  ← needs database
+get_current_user_api(db)  ← needs database
     ↓
 require_admin(user)   ← needs current user
     ↓
@@ -2816,7 +2816,7 @@ def get_db():
         db.close()
 
 # Level 2 dependency (depends on Level 1)
-async def get_current_user(db: Session = Depends(get_db)):
+async def get_current_user_api(db: Session = Depends(get_db)):
     # get_db is automatically resolved
     user = db.query(User).filter(User.id == 1).first()
     if not user:
@@ -2824,8 +2824,8 @@ async def get_current_user(db: Session = Depends(get_db)):
     return user
 
 # Level 3 dependency (depends on Level 2)
-async def check_admin(user: User = Depends(get_current_user)):
-    # get_current_user is automatically resolved
+async def check_admin(user: User = Depends(get_current_user_api)):
+    # get_current_user_api is automatically resolved
     if not user.is_admin:
         raise HTTPException(status_code=403)
     return user
@@ -2873,7 +2873,7 @@ async def list_users(token: HTTPAuthCredentials = Depends(security)):
     return db.query(User).all()
 
 @app.delete(&quot;/users/{user_id}&quot;)
-async def delete_user(user_id: int, user: User = Depends(get_current_user)):
+async def delete_user(user_id: int, user: User = Depends(get_current_user_api)):
     # Only authenticated users can delete
     # And only if they're admin
     if not user.is_admin:
@@ -4596,7 +4596,7 @@ def create_access_token(data: dict, expires_minutes: int = 30) -&gt; str:
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
 # ── Dependency: get current user from token ───────────────────────────────────
-async def get_current_user(
+async def get_current_user_api(
     token: str = Depends(oauth2_scheme),   # ← FastAPI extracts Bearer token
     db: Session = Depends(get_db)
 ) -&gt; User:
@@ -4619,7 +4619,7 @@ async def get_current_user(
     return user
 
 # ── Dependency: require active user ──────────────────────────────────────────
-async def get_current_active_user(current_user: User = Depends(get_current_user)) -&gt; User:
+async def get_current_active_user(current_user: User = Depends(get_current_user_api)) -&gt; User:
     if not current_user.is_active:
         raise HTTPException(status_code=400, detail=&quot;Inactive user&quot;)
     return current_user
@@ -4793,7 +4793,7 @@ user_limiter = Limiter(key_func=get_user_id)
 
 @app.get(&quot;/api/premium&quot;)
 @user_limiter.limit(&quot;1000/day&quot;)
-async def premium_data(request: Request, user=Depends(get_current_user)):
+async def premium_data(request: Request, user=Depends(get_current_user_api)):
     return {&quot;data&quot;: &quot;premium content&quot;}
 </code></pre>
 <hr />
@@ -5737,7 +5737,7 @@ def create_access_token(data: dict, expires_delta: timedelta = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(credentials: HTTPAuthCredentials = Depends(security)):
+async def get_current_user_api(credentials: HTTPAuthCredentials = Depends(security)):
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -5776,7 +5776,7 @@ async def login(credentials: UserCredentials, db: Session = Depends(get_db)):
     return {&quot;access_token&quot;: access_token, &quot;token_type&quot;: &quot;bearer&quot;}
 
 @app.get(&quot;/profile&quot;)
-async def user_profile(current_user: dict = Depends(get_current_user)):
+async def user_profile(current_user: dict = Depends(get_current_user_api)):
     return {
         &quot;user_id&quot;: current_user[&quot;user_id&quot;],
         &quot;message&quot;: &quot;User profile retrieved successfully&quot;

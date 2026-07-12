@@ -1,11 +1,10 @@
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.conftest import (auth_header, create_test_user, login_user,
-                            seed_admin_user)
-
-from unittest.mock import AsyncMock,patch
+from tests.conftest import create_test_user, login_user, seed_admin_user
 
 #here below is line by line explanation of the test case for forgot password endpoint in terms of points wise:
 

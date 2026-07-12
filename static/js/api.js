@@ -16,8 +16,7 @@
 // ║  fetch(url, options) → sends an HTTP request → returns a Promise           ║
 // ║  await fetch(...)    → wait for the response without blocking the page     ║
 // ║  response.json()     → parse the JSON body of the response                 ║
-// ╚══════════════════════════════════════════════════════════════════════════════╝
-
+// ╚═════════════════════════════════════════════════════════════════════════════
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1.  BASE FETCH WRAPPER
@@ -220,6 +219,38 @@ async function patchWish(userId, wishId, data) {
 // Returns: null  (204 No Content)
 async function deleteWish(wishId) {
     return apiFetch(`/api/wish/${wishId}`, {
+        method: "DELETE",
+    });
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PROFILE PICTURE  (/api/users/<userId>/profile-pic)
+//
+//  POST   /api/users/<userId>/profile-pic  → upload new profile picture (multipart)
+//  DELETE /api/users/<userId>/profile-pic  → reset to default (removes custom pic)
+// ══════════════════════════════════════════════════════════════════════════════
+
+// POST /api/users/<userId>/profile-pic
+// formData must contain the file under the key "file"
+// IMPORTANT: do NOT set Content-Type manually — the browser sets it with the boundary
+async function uploadProfilePic(userId, formData) {
+    const response = await fetch(`/api/users/${userId}/profile-pic`, {
+        method: "POST",
+        credentials: "include",   // send JWT cookie
+        body: formData,            // FormData — browser sets multipart/form-data automatically
+    });
+    if (!response.ok) {
+        const err = await response.json().catch(() => ({ detail: response.statusText }));
+        throw new Error(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail));
+    }
+    return response.json();   // returns updated UserResponse
+}
+
+// DELETE /api/users/<userId>/profile-pic
+// Returns: null  (204 No Content)
+async function resetProfilePic(userId) {
+    return apiFetch(`/api/users/${userId}/profile-pic`, {
         method: "DELETE",
     });
 }

@@ -8,7 +8,7 @@ Flow:
   POST /login      → validate credentials → set JWT in HTTP-only cookie → redirect to /homepage
   GET  /register   → render register form
   POST /register   → validate + create user → redirect to /login?registered=1
-  GET  /logout     → delete JWT cookie → redirect to /login
+  GET  /logout     → delete JWT cookie → redirect to /login : this happens from homepage when user is logged in  and clicks "Logout"
 """
 
 import re
@@ -16,7 +16,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession

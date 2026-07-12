@@ -30,7 +30,7 @@ def process_profile_image(content: bytes) -> str:
         image = image.convert("RGB")
 
     # Crop and resize to a square
-    image = ImageOps.fit(image, (400, 400), Image.Resampling.LANCZOS)
+    image = ImageOps.fit(image, (300, 300), Image.Resampling.LANCZOS)
 
     # Generate unique filename and save
     filename = f"{uuid.uuid4().hex}.jpg"
@@ -38,3 +38,16 @@ def process_profile_image(content: bytes) -> str:
     image.save(filepath, format="JPEG", quality=85,optimize=True, progressive=True)
 
     return str(filepath)
+
+
+def del_profile_image(filename:str|None)->None:
+    if filename is not None:
+        filepath = PROFILE_PIC_DIR / filename
+        if filepath.exists():
+            try:
+                filepath.unlink()
+                print(f"✅ Deleted old profile image: {filepath}")
+            except Exception as e:
+                print(f"❌ Error deleting old profile image {filepath}: {e}")
+        else:
+            print(f"⚠️ Old profile image not found for deletion: {filepath}")

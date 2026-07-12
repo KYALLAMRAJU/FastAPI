@@ -19,15 +19,15 @@ class Settings(BaseSettings):
     def set_database_url(self) -> "Settings":
         if self.environment == "production":
             self.database_url = self.postgres_url
-            print("🐘 Using PostgreSQL database")
+            print("[DB] Using PostgreSQL database")
         else:
             self.database_url = self.sqlite_url
-            print("🗄️  Using SQLite database (development)")
+            print("[DB] Using SQLite database (development)")
         return self
 
     secret_key: SecretStr
 
-    algorithm: str = "HS256"
+    algorithm: str = "HS256" # this is standard for jwt
 
     access_token_expire_minutes: int = 60
 
@@ -48,6 +48,14 @@ class Settings(BaseSettings):
     mail_use_tls: bool = True
 
     frontend_url: str = "http://localhost:8001"
+
+    # Gap #18 — CORS: comma-separated list of allowed origins.
+    # In .env set:  CORS_ORIGINS=["http://localhost:3000","http://localhost:8001"]
+    # Pydantic-settings parses the JSON array automatically.
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8001"]
+
+    # Sentry error monitoring DSN (leave empty to disable)
+    sentry_dsn: str = ""
 
 
 settings = Settings()  # this loads from .env file

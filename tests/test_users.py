@@ -2,8 +2,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.conftest import (auth_header, create_test_user, login_user,
-                            seed_admin_user)
+from tests.conftest import auth_header, create_test_user, login_user, seed_admin_user
 
 
 @pytest.mark.anyio
@@ -67,3 +66,112 @@ async def test_create_user2(client: AsyncClient, db_session: AsyncSession):
 
     # Step 4 — assert the response data
     assert data["username"] == "testuser"
+
+
+@pytest.mark.anyio
+async def test_inactive_user_cannot_login(client: AsyncClient, db_session: AsyncSession):
+    """An inactive (deactivated) user must NOT receive a JWT token."""
+    import models
+    from auth import hash_password
+
+    # Step 1 — create an inactive user directly in the DB
+    inactive_user = models.User(
+        username="inactiveuser",
+        firstname="Inactive",
+        lastname="User",
+        password=hash_password("Testpass1!"),
+        confirmed_password=hash_password("Testpass1!"),
+        email="inactive@example.com",
+        bio="deactivated account",
+        isadmin=False,
+        isactive=False,   # ← explicitly deactivated
+    )
+    db_session.add(inactive_user)
+    await db_session.commit()
+
+    # Step 2 — attempt to log in as the inactive user
+    response = await client.post(
+        "/api/auth/token",
+        data={"username": "inactiveuser", "password": "Testpass1!"}
+    )
+
+    # Step 3 — must be rejected (401 Unauthorized, not 200)
+    assert response.status_code == 401, (
+        f"Inactive user should be blocked at login, got {response.status_code}: {response.text}"
+    )
+
+
+@pytest.mark.anyio
+async def test_delete_user(client: AsyncClient, db_session: AsyncSession):
+    """Admin can delete a user; deleted user should return 404 on lookup."""
+    # Step 1 — seed admin and login
+    await seed_admin_user(db_session)
+    token = await login_user(client)
+
+    # Step 2 — create a user to delete
+    user = await create_test_user(
+        client, token=token,
+        username="todelete", email="todelete@example.com",
+        password="Testpass1!", confirmed_password="Testpass1!",
+    )
+    user_id = user["id"]
+
+    # Step 3 — delete the user
+    delete_resp = await client.delete(
+        f"/api/users/delete/{user_id}",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    assert delete_resp.status_code == 204
+
+    # Step 4 — confirm 404 on lookup
+    get_resp = await client.get("/api/users", params={"user_id": user_id}, headers={"Authorization": f"Bearer {token}"})
+    assert get_resp.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_non_admin_cannot_list_users(client: AsyncClient, db_session: AsyncSession):
+    """A regular (non-admin) user must receive 403 on GET /api/users."""
+    # Step 1 — seed admin and create a regular user
+    await seed_admin_user(db_session)
+    admin_token = await login_user(client)
+    await create_test_user(
+        client, token=admin_token,
+        username="regularuser", email="regular@example.com",
+        password="Testpass1!", confirmed_password="Testpass1!",
+        isadmin=False,
+    )
+
+    # Step 2 — login as the regular user
+    regular_token = await login_user(client, username="regularuser", password="Testpass1!")
+
+    # Step 3 — attempt to list users — must be 403
+    response = await client.get("/api/users", headers={"Authorization": f"Bearer {regular_token}"})
+    assert response.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_patch_user_own_bio(client: AsyncClient, db_session: AsyncSession):
+    """A regular user can update their own bio."""
+    # Step 1 — seed admin and create a regular user
+    await seed_admin_user(db_session)
+    admin_token = await login_user(client)
+    user = await create_test_user(
+        client, token=admin_token,
+        username="patchme", email="patchme@example.com",
+        password="Testpass1!", confirmed_password="Testpass1!",
+        bio="old bio",
+    )
+    user_id = user["id"]
+
+    # Step 2 — login as that user
+    user_token = await login_user(client, username="patchme", password="Testpass1!")
+
+    # Step 3 — patch own bio
+    response = await client.patch(
+        f"/api/users/{user_id}",
+        json={"bio": "updated bio"},
+        headers={"Authorization": f"Bearer {user_token}"}
+    )
+    assert response.status_code == 200
+    assert response.json()["bio"] == "updated bio"
+

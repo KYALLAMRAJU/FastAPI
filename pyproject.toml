@@ -1,0 +1,194 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# pyproject.toml — THE SINGLE CONFIG FILE FOR YOUR ENTIRE PYTHON PROJECT
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# Think of this file as the "settings panel" for your project.
+# It does NOT install packages (that's what requirements.txt is for).
+# It tells every Python TOOL how to behave when it runs on your code.
+#
+# TOOLS CONFIGURED HERE:
+#   1. [project]           → metadata about your project (name, version, author)
+#   2. [tool.ruff]         → ruff linter: catches bad code, unused imports, etc.
+#   3. [tool.ruff.lint]    → which specific lint rules to enable/ignore
+#   4. [tool.ruff.format]  → ruff formatter: auto-formats your code like black
+#   5. [tool.mypy]         → mypy: checks your type hints are correct
+#   6. [tool.pytest]       → pytest: controls how tests are discovered and run
+#   7. [tool.coverage]     → coverage: measures how much of your code is tested
+#
+# WHY ONE FILE INSTEAD OF MANY?
+#   Before pyproject.toml existed, you needed separate files for every tool:
+#     .flake8, .mypy.ini, pytest.ini, setup.cfg, setup.py, .isort.cfg ...
+#   pyproject.toml replaces ALL of them with one clean, standardised file.
+#   This is now the official Python standard (PEP 518 / PEP 621).
+#
+# ══════════════════════════════════════════════════════════════════════════════
+
+[project]
+# ── Basic project metadata ────────────────────────────────────────────────────
+# This section describes your project to the world (PyPI, GitHub, build tools).
+# It does NOT install anything — it's just identity information.
+name = "fastapi-project"          # the name of your project
+version = "0.2.0"                 # current version — update this when you release
+description = "A FastAPI-based web application with user authentication, wish management, and a Jinja2 UI."
+readme = "README.md"              # the file shown on GitHub / PyPI as the project homepage
+requires-python = ">=3.12"        # minimum Python version required to run this project
+license = { text = "MIT" }        # open source license type
+authors = [
+    { name = "Kalyan YALLAMRAJU", email = "support@advaitam.com" }
+]
+
+# ── Ruff — linting + formatting (replaces flake8, isort, black) ──────────────
+# Ruff is an extremely fast Python linter and formatter (written in Rust).
+# It replaces 3 separate old tools in one:
+#   - flake8  → catches bad code style and errors
+#   - isort   → sorts your import statements in the correct order
+#   - black   → auto-formats your code so it looks consistent
+#
+# HOW TO USE:
+#   ruff check .        → scan all files for lint issues
+#   ruff check . --fix  → auto-fix all fixable issues
+#   ruff format .       → auto-format all files (like running black)
+[tool.ruff]
+target-version = "py312"   # tells ruff which Python version syntax to expect
+line-length = 120          # max characters per line before it's considered "too long"
+exclude = [
+    # these folders/files are excluded from linting — no point linting generated or utility scripts
+    ".venv",               # virtual environment (third-party packages, not our code)
+    "__pycache__",         # Python compiled bytecode cache
+    "alembic/versions",    # auto-generated migration files by alembic
+    "htmlcov",             # auto-generated HTML coverage report
+    "14-FASTAPI",          # learning/tutorial folder, not production code
+    "faker_data.py",       # one-off data seeding script
+    "seed_admin.py",       # one-off admin seeding script
+    "reset_db.py",         # one-off DB reset script
+    "check_sqlite.py",     # one-off utility script
+]
+
+[tool.ruff.lint]
+# "select" = which rule categories to TURN ON
+# Each letter/code is a category of checks. More rules = stricter linting.
+select = [
+    "E",   # pycodestyle errors   → spacing, indentation, blank lines (PEP 8)
+    "W",   # pycodestyle warnings → trailing whitespace, blank line at end of file
+    "F",   # pyflakes             → unused imports, undefined variables, unused variables
+    "I",   # isort                → wrong import order (stdlib → third-party → local)
+    "B",   # flake8-bugbear       → common Python bugs and design issues
+    "UP",  # pyupgrade            → suggests modern Python 3.12 syntax over old patterns
+    "C4",  # flake8-comprehensions→ suggests list/dict/set comprehensions over loops
+    "SIM", # flake8-simplify      → simplify if/else, use ternary operators, etc.
+]
+# "ignore" = specific rule codes to TURN OFF (because they conflict or aren't useful here)
+ignore = [
+    "E501",  # line too long — we ignore this because ruff format handles line length already
+    "B008",  # "do not call function in default argument" — FastAPI uses Depends() as default arg, this is intentional
+    "UP007", # "use X | Y instead of Optional[X]" — we prefer Optional[] for readability
+]
+
+[tool.ruff.lint.isort]
+# Tells ruff which modules belong to YOUR project (first-party).
+# This makes isort sort imports correctly into 3 groups:
+#   Group 1: stdlib      (os, sys, datetime ...)
+#   Group 2: third-party (fastapi, sqlalchemy, pydantic ...)
+#   Group 3: first-party (auth, config, models, schemas ... ← YOUR code)
+# Without this, ruff would treat your own modules as third-party and sort them wrong.
+known-first-party = ["auth", "config", "database", "models", "schemas", "validations", "routers", "email_utils", "image_utils", "utils"]
+
+[tool.ruff.format]
+# Controls how ruff formats your code (like black does)
+quote-style = "double"   # use double quotes "like this" not single quotes 'like this'
+indent-style = "space"   # use spaces for indentation, not tabs
+
+
+# ── mypy — static type checking ───────────────────────────────────────────────
+# mypy reads your Python type hints (like `def foo(x: int) -> str:`) and checks
+# that you are actually passing the right types everywhere in your code.
+# It catches bugs BEFORE you run the code — like a compiler check in typed languages.
+#
+# Example of what mypy catches:
+#   def greet(name: str) -> str:
+#       return name + 1   ← mypy error: can't add str + int
+#
+# HOW TO USE:
+#   mypy .              → check all files
+#   mypy main.py        → check a single file
+[tool.mypy]
+python_version = "3.12"          # which Python version to type-check against
+strict = false                   # strict=true enforces ALL rules (too aggressive for now — enable gradually)
+ignore_missing_imports = true    # don't error if a third-party library has no type stubs (very common)
+exclude = [
+    # same exclusions as ruff — skip generated/utility files
+    "alembic/",
+    "htmlcov/",
+    "14-FASTAPI/",
+    ".venv/",
+    "faker_data.py",
+    "seed_admin.py",
+    "reset_db.py",
+    "check_sqlite.py",
+]
+# These are specific mypy checks enabled individually (without full strict mode)
+warn_unused_ignores = true       # warn if you wrote "# type: ignore" somewhere but it's no longer needed
+warn_return_any = false          # don't warn when a function returns Any type (too noisy for now)
+warn_redundant_casts = true      # warn if you cast a variable to a type it already is
+disallow_untyped_defs = false    # allow functions without type hints for now — enable later as codebase matures
+
+
+# ── pytest — test configuration ───────────────────────────────────────────────
+# pytest is the test runner. This section controls how it discovers and runs tests.
+# Without this config, you'd have to type long pytest commands every time.
+#
+# HOW TO USE:
+#   pytest              → run all tests
+#   pytest -v           → verbose output (shows each test name)
+#   pytest tests/test_users.py  → run only one file
+[tool.pytest.ini_options]
+asyncio_mode = "auto"        # automatically handle async test functions (needed for FastAPI async tests)
+testpaths = ["tests"]        # only look for tests inside the /tests folder
+python_files = ["test_*.py"] # only treat files named test_*.py as test files
+python_classes = ["Test*"]   # only treat classes named Test* as test classes
+python_functions = ["test_*"]# only treat functions named test_* as test functions
+addopts = "-v --tb=short"    # default flags added to every pytest run:
+                             #   -v        = verbose (print each test name as it runs)
+                             #   --tb=short = short traceback on failure (not the full wall of text)
+
+
+# ── coverage ──────────────────────────────────────────────────────────────────
+# coverage.py measures which lines of your code are actually executed during tests.
+# It tells you: "You have 200 lines of code. Your tests only hit 140 of them = 70% coverage."
+# Low coverage = untested code = hidden bugs.
+#
+# HOW TO USE:
+#   pytest --cov=. --cov-report=html   → run tests + generate HTML coverage report
+#   open htmlcov/index.html            → view the report in your browser
+#   (green lines = tested, red lines = NOT tested)
+[tool.coverage.run]
+source = ["."]               # measure coverage across the entire project root
+omit = [
+    # exclude files that are not worth measuring (scripts, generated files, test files themselves)
+    ".venv/*",               # third-party packages — not our code
+    "htmlcov/*",             # the coverage report itself
+    "alembic/*",             # migration files — not business logic
+    "14-FASTAPI/*",          # learning folder
+    "faker_data.py",         # one-off seeding script
+    "seed_admin.py",         # one-off admin seeding script
+    "reset_db.py",           # one-off reset script
+    "check_sqlite.py",       # one-off utility
+    "test.py",               # scratch/experimental test file
+    "test_relationships.py", # standalone relationship test, not in test suite
+    "tests/*",               # the test files themselves don't need to measure their own coverage
+]
+
+[tool.coverage.report]
+show_missing = true    # in the terminal report, show the exact line numbers that are NOT covered
+skip_covered = false   # show ALL files in the report, even 100% covered ones
+fail_under = 60        # if overall coverage drops below 60%, the command exits with an error
+                       # (useful in CI to enforce a minimum coverage threshold)
+
+
+
+
+
+
+
+
+

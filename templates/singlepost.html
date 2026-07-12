@@ -1,32 +1,126 @@
 {% extends "base.html" %}
-{% block title_block %}<title>{{ post.name }} - Post Detail</title>{% endblock %}
+{% block title_block %}<title>Wish #{{ wish.id }} - Detail</title>{% endblock %}
 {% block childcode_block %}
 
-    <h2>Post Detail</h2>
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
 
-    <table class="table table-bordered table-hover table-striped">
-        <tr>
-            <th>ID</th>
-            <td>{{ post.id }}</td>
-        </tr>
-        <tr>
-            <th>Mobile Number</th>
-            <td>{{ post.mobilenumber }}</td>
-        </tr>
-        <tr>
-            <th>Username</th>
-            <td>{{ post.username }}</td>
-        </tr>
-        <tr>
-            <th>Name</th>
-            <td>{{ post.name }}</td>
-        </tr>
-        <tr>
-            <th>Astrology Message</th>
-            <td>{{ post.astrology_message }}</td>
-        </tr>
-    </table>
+        <!-- ── Page Header ──────────────────────────────────────────────── -->
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h4 class="mb-0"><i class="fa-solid fa-star me-2 text-warning"></i>Wish Detail</h4>
+            <a href="/homepage" class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-arrow-left me-1"></i>Back to All Wishes
+            </a>
+        </div>
 
-    <a href="{{url_for('html_response')}}" class="btn btn-secondary mt-3">Back to All Posts</a>
+        <!-- ── Wish Overview Card ────────────────────────────────────────── -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-hashtag me-1"></i><strong>Wish ID: {{ wish.id }}</strong></span>
+                {% if wish.status == "pending" %}
+                    <span class="badge bg-warning text-dark fs-6">
+                        <i class="fa-solid fa-clock me-1"></i>Pending
+                    </span>
+                {% elif wish.status == "completed" %}
+                    <span class="badge bg-success fs-6">
+                        <i class="fa-solid fa-circle-check me-1"></i>Completed
+                    </span>
+                {% else %}
+                    <span class="badge bg-danger fs-6">
+                        <i class="fa-solid fa-ban me-1"></i>Cancelled
+                    </span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <p class="lead mb-0">
+                    <i class="fa-solid fa-star-and-crescent me-2 text-warning"></i>
+                    {{ wish.astrology_message }}
+                </p>
+            </div>
+        </div>
+
+        <!-- ── User Info Card ────────────────────────────────────────────── -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-secondary text-white">
+                <i class="fa-solid fa-user me-2"></i><strong>User Info</strong>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered table-hover mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="table-light" style="width:35%">Username</th>
+                            <td><i class="fa-solid fa-at me-1 text-muted"></i>{{ wish.userinfo.username }}</td>
+                        </tr>
+                        <tr>
+                            <th class="table-light">Full Name</th>
+                            <td>{{ wish.userinfo.firstname }} {{ wish.userinfo.lastname }}</td>
+                        </tr>
+                        <tr>
+                            <th class="table-light">Bio</th>
+                            <td>{{ wish.userinfo.bio if wish.userinfo.bio else "—" }}</td>
+                        </tr>
+                        <tr>
+                            <th class="table-light">Account Status</th>
+                            <td>
+                                {% if wish.userinfo.isactive %}
+                                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i>Active</span>
+                                {% else %}
+                                    <span class="badge bg-danger"><i class="fa-solid fa-circle-xmark me-1"></i>Inactive</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ── Wish Lists ─────────────────────────────────────────────────── -->
+        {% if wish.wish_list %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <i class="fa-solid fa-list-check me-2"></i><strong>Wish Lists</strong>
+                <span class="badge bg-light text-primary ms-2">{{ wish.wish_list | length }} list(s)</span>
+            </div>
+            <div class="card-body">
+                <div class="row row-cols-1 row-cols-md-2 g-3">
+                    {% for list_name, items in wish.wish_list.items() %}
+                    <div class="col">
+                        <div class="card h-100 border-primary border-opacity-25">
+                            <div class="card-header py-2 bg-primary bg-opacity-10 text-primary fw-semibold">
+                                <i class="fa-solid fa-bookmark me-2"></i>{{ list_name }}
+                            </div>
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary rounded-pill">1</span>
+                                    {{ items.item1 }}
+                                </li>
+                                <li class="list-group-item d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary rounded-pill">2</span>
+                                    {{ items.item2 if items is mapping else items["item2"] }}
+                                </li>
+                                <li class="list-group-item d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary rounded-pill">3</span>
+                                    {{ items.item3 if items is mapping else items["item3"] }}
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fa-solid fa-circle-info me-2"></i>No wish lists added for this wish.
+        </div>
+        {% endif %}
+
+        <!-- ── Back Button ────────────────────────────────────────────────── -->
+        <a href="/homepage" class="btn btn-secondary">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to All Wishes
+        </a>
+
+    </div>
+</div>
 
 {% endblock %}

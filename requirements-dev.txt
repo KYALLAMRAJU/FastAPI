@@ -1,3 +1,7 @@
 pytest
+pytest-anyio
+pytest-cov
 isort
 moto[s3]
+ruff
+mypy

@@ -734,6 +734,59 @@ body { background: #f0f2f5 !important; }
      JAVASCRIPT — api.js provides all fetch() helpers (createUser, patchWish…)
                   home.js wires all modals, buttons and form submit handlers
      ══════════════════════════════════════════════════════════════════════════ -->
+<!-- ── PROFILE PICTURE MODAL ─────────────────────────────────────────────── -->
+<div class="modal fade" id="profilePicModal" tabindex="-1"
+     data-user-id="{{ current_user.id }}"
+     aria-labelledby="profilePicModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="profilePicModalLabel">
+          <i class="fa-solid fa-camera me-2"></i>Update Profile Picture
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="profilePicForm" enctype="multipart/form-data">
+        <div class="modal-body text-center">
+
+          <!-- Current / preview image -->
+          <img id="profilePicPreview"
+               src="{{ '/media/profile_pics/' + current_user.image_file if current_user.image_file else '/static/images/default.jpeg' }}"
+               data-original="{{ '/media/profile_pics/' + current_user.image_file if current_user.image_file else '/static/images/default.jpeg' }}"
+               alt="Profile Preview"
+               style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #dee2e6;box-shadow:0 2px 8px rgba(0,0,0,0.1);margin-bottom:14px;">
+
+          <!-- File input -->
+          <div class="mb-3 text-start">
+            <label class="form-label fw-semibold" style="font-size:0.9rem;">
+              <i class="fa-solid fa-image me-1 text-primary"></i>Choose Image
+              <span class="text-muted fw-normal">(JPG / PNG / WEBP)</span>
+            </label>
+            <input type="file" class="form-control form-control-sm" id="profilePicInput"
+                   name="file" accept="image/*">
+            <div class="form-text">Max ~5 MB. Will be cropped to a 300×300 square.</div>
+          </div>
+
+          <!-- Reset notice -->
+          <div class="alert alert-light border py-2 mb-0" style="font-size:0.82rem;">
+            <i class="fa-solid fa-circle-info me-1 text-secondary"></i>
+            No file selected? Your picture stays unchanged.<br>
+            Use <strong>Reset to Default</strong> to remove your custom picture.
+          </div>
+        </div>
+        <div class="modal-footer flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="resetProfilePicBtn">
+            <i class="fa-solid fa-rotate-left me-1"></i>Reset to Default
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" id="profilePicSubmitBtn">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Upload
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script src="{{ url_for('static', path='js/api.js') }}"></script>
 <script src="{{ url_for('static', path='js/home.js') }}"></script>
 

@@ -122,7 +122,7 @@ response = {
 @router.get('', response_model=PaginatedUsersResponse)
 async def get_users(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[models.User, Depends(get_current_user)],
+    current_user: Annotated[models.User, Depends(get_current_user_api)],
     page:      int = Query(default=1,  ge=1,        description="Page number (starts at 1)"),
     page_size: int = Query(default=10, ge=1, le=100, description="Items per page (max 100)"),
 ):

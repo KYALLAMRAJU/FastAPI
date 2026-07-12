@@ -55,6 +55,9 @@ coverage.xml
 Thumbs.db
 desktop.ini
 
+# ── Learning / tutorial folders ───────────────────────────────────────────────
+14-FASTAPI/
+
 # ── Build / dist ──────────────────────────────────────────────────────────────
 build/
 dist/

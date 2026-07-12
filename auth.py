@@ -33,7 +33,6 @@ def hash_password(password:str)->str:
 def verify_password(plain_password:str, hashed_password:str)->bool:
     return password_hash.verify(plain_password, hashed_password)
 
-
 def generate_reset_token() ->str:
     return secrets.token_urlsafe(32)
 
@@ -42,10 +41,13 @@ def hash_reset_token(token:str)->str:
 
 
 #the purpose of the below function is explained line-by-line as follows:
-#   1. The function create_access_token takes two parameters: data (a dictionary containing the payload to be encoded in the JWT) and expires_delta (a timedelta object specifying the expiration time for the token).
-#   2. Inside the function, a copy of the input data dictionary is created to avoid modifying the original data.The data here means the payload that we want to include in the JWT, such as user information or
-#   any other relevant data that we want to encode in the token.User information such as user ID, username, or any other relevant details can be included in the data dictionary that is passed to the
-#   create_access_token function. This information will be encoded in the JWT and can be used for authentication and authorization purposes when the token is decoded and verified on the server side.
+#   1. The function create_access_token takes two parameters: data (a dictionary containing the payload to be encoded in the JWT)
+#   and expires_delta (a timedelta object specifying the expiration time for the token).
+#   2. Inside the function, a copy of the input data dictionary is created to avoid modifying the original data.
+#   The data here means the payload that we want to include in the JWT, such as user information or any other relevant data that we want to encode in the token.
+#   User information such as user ID, username, or any other relevant details can be included in the data dictionary that is passed to the
+#   create_access_token function. This information will be encoded in the JWT and can be used for authentication and authorization purposes when the token is decoded
+#   and verified on the server side.
 #   3. The function checks if the expires_delta parameter is provided. If it is provided, it calculates the expiration time by adding the expires_delta to the current UTC time.
 #   If it is not provided, it sets a default expiration time of 15 minutes from the current UTC time.
 #   4. The expiration time is added to the to_encode dictionary with the key "exp", which is a standard claim in JWTs that indicates the expiration time of the token.
@@ -55,7 +57,7 @@ def hash_reset_token(token:str)->str:
 
 def create_access_token(data: dict, expires_delta: timedelta = None) -> str:
     to_encode = data.copy()
-    if expires_delta:
+    if expires_delta:  # noqa: SIM108
         expire = datetime.now(UTC) + expires_delta
     else:
         expire = datetime.now(UTC) + timedelta(minutes=30)  # default expiration time if not provided is 30 minutes
@@ -94,7 +96,7 @@ def verify_access_token(access_token: str):
 
 
 ###the purpose of the below function is explained line-by-line as follows:
-#1. The function get_current_user is defined as an asynchronous function that takes two parameters: token (a string representing the JWT access token) and db (an asynchronous database session).
+#1. The function get_current_user_api is defined as an asynchronous function that takes two parameters: token (a string representing the JWT access token) and db (an asynchronous database session).
 #2. Inside the function, a credentials_exception is created, which is an instance of HTTPException with a status code of 401 (Unauthorized) and a detail message indicating that the credentials could not be validated.
 # This exception will be raised if the token is invalid or if the user cannot be found in the database.
 #3. The verify_access_token function is called with the provided token to verify its validity and extract the username (or user identifier) from the token's payload. If the token is invalid, the function will return None, and the credentials_exception will be raised.
@@ -103,7 +105,7 @@ def verify_access_token(access_token: str):
 #6. If the user is successfully fetched from the database, the function returns the user object, which can be used in protected endpoints to access the currently logged-in user's information and perform authorization checks based on the user's identity and permissions.
 
 
-async def get_current_user(request: Request,token: Annotated[str | None, Depends(oauth2_scheme)],db: Annotated[AsyncSession, Depends(get_db)]) -> models.User:
+async def get_current_user_api(request: Request,token: Annotated[str | None, Depends(oauth2_scheme)],db: Annotated[AsyncSession, Depends(get_db)]) -> models.User:
     # ── NOTE: supports BOTH Bearer token (Authorization header) AND HTTP-only cookie.
     # Browser fetch() calls use the cookie; Swagger/Postman use the Bearer header.
     credentials_exception = HTTPException(
@@ -126,11 +128,11 @@ async def get_current_user(request: Request,token: Annotated[str | None, Depends
         raise credentials_exception
     return user
 
-#what this means is that Current_User is a type Alias annotation that indicates that the variable is of type models.User and it is obtained by using the Depends function to call the get_current_user function as a dependency.
+#what this means is that Current_User is a type Alias annotation that indicates that the variable is of type models.User and it is obtained by using the Depends function to call the get_current_user_api function as a dependency.
 # This allows FastAPI to automatically handle the extraction and verification of the JWT token from incoming requests and provide the currently logged-in user object to any endpoint that includes Current_User
 # as a parameter. By using this annotation, we can easily access the current user's information in our API endpoints without having to manually extract and verify the token in each endpoint.
 
-# Current_User=Annotated[models.User,Depends(get_current_user)]
+# Current_User=Annotated[models.User,Depends(get_current_user_api)]
 
 
 
@@ -139,7 +141,7 @@ async def get_current_user(request: Request,token: Annotated[str | None, Depends
 # Authorization header. Raises a redirect to /login if not authenticated.
 # This is the single function to use for all protected UI pages.
 
-async def get_login_required_user_ui(request: Request, db: Annotated[AsyncSession, Depends(get_db)]) -> models.User:
+async def get_current_user_ui(request: Request, db: Annotated[AsyncSession, Depends(get_db)]) -> models.User:
     """
     Hard dependency — reads the JWT from the 'access_token' cookie, verifies it,
     and returns the logged-in User.  Redirects to /login if the token is missing,
