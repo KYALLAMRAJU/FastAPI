@@ -112,7 +112,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # #startup
     # async with engine.begin() as conn:
     #     await conn.run_sync(Base.metadata.create_all)
-    #     #create all is a synchronous operation that blocks the event loop, so we run it in an async context using the engine connection to avoid blocking and allow the app to start up faster.
+    # create all is a synchronous operation that blocks the event loop, so we run it in an async context using the engine connection to avoid blocking and allow the app to start up faster.
     yield
     # shutdown
     await engine.dispose()

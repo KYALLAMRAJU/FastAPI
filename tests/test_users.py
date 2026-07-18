@@ -1,8 +1,14 @@
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient  # this is used for typehints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.conftest import auth_header, create_test_user, login_user, seed_admin_user
+
+# the use of AsyncSession and AsyncClient in the below functions is as follows:
+# 1.AsyncSession is used for interacting with the database in an asynchronous manner, which allows us to perform database operations without blocking the event loop
+# and it is used in the seed_admin_user function to directly insert an admin user into the database for testing purposes.
+# 2.AsyncClient is used for making HTTP requests to the API endpoints in an asynchronous manner, which allows us to test the API endpoints without blocking the event
+# loop and it is used in the login_user and create_test_user functions to log in and create test users via the API endpoints for testing purposes.
 
 
 @pytest.mark.anyio
@@ -19,6 +25,8 @@ async def test_get_users_empty(client: AsyncClient, db_session: AsyncSession):
     data = response.json()
     assert "data" in data
     assert "pagination" in data
+    assert data["pagination"]["has_more"] is False
+
 
 @pytest.mark.anyio
 async def test_get_users_unauthorized(client: AsyncClient):
@@ -37,10 +45,19 @@ async def test_create_user(client: AsyncClient, db_session: AsyncSession):
     token = await login_user(client)
 
     # Step 3 — create a new regular user via API using admin token
-    user = await create_test_user(client, token=token, username="newuser",
-                                  email="test@gmail.com", firstname="New", lastname="User",
-                                  password="Testpass1!", confirmed_password="Testpass1!",
-                                  bio="new user bio", isadmin=False, isactive=True)
+    user = await create_test_user(
+        client,
+        token=token,
+        username="newuser",
+        email="test@gmail.com",
+        firstname="New",
+        lastname="User",
+        password="Testpass1!",
+        confirmed_password="Testpass1!",
+        bio="new user bio",
+        isadmin=False,
+        isactive=True,
+    )
 
     # Step 4 — assert the response data and statuscode
     assert user["username"] == "newuser"
@@ -84,16 +101,13 @@ async def test_inactive_user_cannot_login(client: AsyncClient, db_session: Async
         email="inactive@example.com",
         bio="deactivated account",
         isadmin=False,
-        isactive=False,   # ← explicitly deactivated
+        isactive=False,  # ← explicitly deactivated
     )
     db_session.add(inactive_user)
     await db_session.commit()
 
     # Step 2 — attempt to log in as the inactive user
-    response = await client.post(
-        "/api/auth/token",
-        data={"username": "inactiveuser", "password": "Testpass1!"}
-    )
+    response = await client.post("/api/auth/token", data={"username": "inactiveuser", "password": "Testpass1!"})
 
     # Step 3 — must be rejected (401 Unauthorized, not 200)
     assert response.status_code == 401, (
@@ -110,17 +124,17 @@ async def test_delete_user(client: AsyncClient, db_session: AsyncSession):
 
     # Step 2 — create a user to delete
     user = await create_test_user(
-        client, token=token,
-        username="todelete", email="todelete@example.com",
-        password="Testpass1!", confirmed_password="Testpass1!",
+        client,
+        token=token,
+        username="todelete",
+        email="todelete@example.com",
+        password="Testpass1!",
+        confirmed_password="Testpass1!",
     )
     user_id = user["id"]
 
     # Step 3 — delete the user
-    delete_resp = await client.delete(
-        f"/api/users/delete/{user_id}",
-        headers={"Authorization": f"Bearer {token}"}
-    )
+    delete_resp = await client.delete(f"/api/users/delete/{user_id}", headers={"Authorization": f"Bearer {token}"})
     assert delete_resp.status_code == 204
 
     # Step 4 — confirm 404 on lookup
@@ -135,9 +149,12 @@ async def test_non_admin_cannot_list_users(client: AsyncClient, db_session: Asyn
     await seed_admin_user(db_session)
     admin_token = await login_user(client)
     await create_test_user(
-        client, token=admin_token,
-        username="regularuser", email="regular@example.com",
-        password="Testpass1!", confirmed_password="Testpass1!",
+        client,
+        token=admin_token,
+        username="regularuser",
+        email="regular@example.com",
+        password="Testpass1!",
+        confirmed_password="Testpass1!",
         isadmin=False,
     )
 
@@ -156,9 +173,12 @@ async def test_patch_user_own_bio(client: AsyncClient, db_session: AsyncSession)
     await seed_admin_user(db_session)
     admin_token = await login_user(client)
     user = await create_test_user(
-        client, token=admin_token,
-        username="patchme", email="patchme@example.com",
-        password="Testpass1!", confirmed_password="Testpass1!",
+        client,
+        token=admin_token,
+        username="patchme",
+        email="patchme@example.com",
+        password="Testpass1!",
+        confirmed_password="Testpass1!",
         bio="old bio",
     )
     user_id = user["id"]
@@ -168,10 +188,7 @@ async def test_patch_user_own_bio(client: AsyncClient, db_session: AsyncSession)
 
     # Step 3 — patch own bio
     response = await client.patch(
-        f"/api/users/{user_id}",
-        json={"bio": "updated bio"},
-        headers={"Authorization": f"Bearer {user_token}"}
+        f"/api/users/{user_id}", json={"bio": "updated bio"}, headers={"Authorization": f"Bearer {user_token}"}
     )
     assert response.status_code == 200
     assert response.json()["bio"] == "updated bio"
-
