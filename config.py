@@ -3,6 +3,8 @@ from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# testing from the test branch to commit to bitbucket for the firsttime...updating based on comments
+# checking about manual merge by doing chnages to main branch
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
