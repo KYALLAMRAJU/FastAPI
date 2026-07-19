@@ -1,3 +1,4 @@
+# changed from main branch and pushing to remote repo
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -27,7 +28,7 @@ class Settings(BaseSettings):
 
     secret_key: SecretStr
 
-    algorithm: str = "HS256" # this is standard for jwt
+    algorithm: str = "HS256"  # this is standard for jwt
 
     access_token_expire_minutes: int = 60
 
