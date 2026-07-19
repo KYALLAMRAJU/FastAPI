@@ -2,7 +2,7 @@ from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-#testing from the test branch to commit to bitbucket for the firsttime
+# testing from the test branch to commit to bitbucket for the firsttime...updating based on comments
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     secret_key: SecretStr
 
-    algorithm: str = "HS256" # this is standard for jwt
+    algorithm: str = "HS256"  # this is standard for jwt
 
     access_token_expire_minutes: int = 60
 
